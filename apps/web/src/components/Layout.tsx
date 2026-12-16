@@ -115,6 +115,12 @@ export function Layout() {
               <nav aria-label="會員">
                 <b>會員</b><Link to="/my/orders">我的訂單</Link><Link to="/my/prizes">賞品櫃</Link><Link to="/my/stamps">集章冊</Link><Link to="/cart">購物車</Link>
               </nav>
+              <nav aria-label="資訊">
+                <b>資訊</b><Link to="/news">最新消息</Link><Link to="/release">發售行事曆</Link><Link to="/kuji-rules">一番賞規則</Link><Link to="/guide">購物指南</Link>
+              </nav>
+              <nav aria-label="客服">
+                <b>客服</b><Link to="/faq">常見問題</Link><Link to="/contact">聯絡我們</Link><Link to="/about">關於我們</Link><Link to="/privacy">隱私權政策</Link><Link to="/terms">服務條款</Link>
+              </nav>
               <p className="foot-note">作品集示範網站：商品、角色與品牌皆為原創虛構，付款為模擬流程，不會產生任何費用。</p>
             </div>
           </footer>

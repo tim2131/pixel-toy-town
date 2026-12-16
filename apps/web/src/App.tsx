@@ -21,6 +21,17 @@ const Auth = lazy(() => import('./pages/Auth'))
 const My = lazy(() => import('./pages/my/My'))
 const Admin = lazy(() => import('./pages/admin/Admin'))
 const NotFound = lazy(() => import('./pages/NotFound'))
+const info = () => import('./pages/Info')
+const NewsList = lazy(() => info().then((m) => ({ default: m.NewsList })))
+const NewsDetail = lazy(() => info().then((m) => ({ default: m.NewsDetail })))
+const Release = lazy(() => info().then((m) => ({ default: m.Release })))
+const Guide = lazy(() => info().then((m) => ({ default: m.Guide })))
+const Faq = lazy(() => info().then((m) => ({ default: m.Faq })))
+const KujiRules = lazy(() => info().then((m) => ({ default: m.KujiRules })))
+const About = lazy(() => info().then((m) => ({ default: m.About })))
+const Contact = lazy(() => info().then((m) => ({ default: m.Contact })))
+const Privacy = lazy(() => info().then((m) => ({ default: m.Privacy })))
+const Terms = lazy(() => info().then((m) => ({ default: m.Terms })))
 
 function Splash() {
   return <div className="splash"><img src={picoUrl(8)} alt="" width={96} height={96} /><b>PIXEL TOY TOWN</b><span>讀取中…</span></div>
@@ -58,6 +69,16 @@ export default function App() {
                     <Route path="login" element={<Auth mode="login" />} />
                     <Route path="register" element={<Auth mode="register" />} />
                     <Route path="my/*" element={<RequireLogin><My /></RequireLogin>} />
+                    <Route path="news" element={<NewsList />} />
+                    <Route path="news/:id" element={<NewsDetail />} />
+                    <Route path="release" element={<Release />} />
+                    <Route path="guide" element={<Guide />} />
+                    <Route path="faq" element={<Faq />} />
+                    <Route path="kuji-rules" element={<KujiRules />} />
+                    <Route path="about" element={<About />} />
+                    <Route path="contact" element={<Contact />} />
+                    <Route path="privacy" element={<Privacy />} />
+                    <Route path="terms" element={<Terms />} />
                     <Route path="*" element={<NotFound />} />
                   </Route>
                 </Routes>
