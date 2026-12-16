@@ -353,8 +353,21 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
 .hall-intro { position: fixed; inset: 0; z-index: 140; background: #000; cursor: pointer; transition: opacity .32s ease;
   canvas { width: 100%; height: 100%; display: block; }
   &.leaving { opacity: 0; pointer-events: none; }
+  // 收尾：畫布變成透明的粉塵層，底下的網頁已經可以操作
+  &.clearing { background: transparent; pointer-events: none; }
 }
-.intro-kaiju.leaving { transition-duration: .9s; }
+
+/* 開場收尾時，頁首文字跟著粉塵散開依序浮現（上面的先、按鈕最後） */
+@keyframes hall-arrive { from { opacity: 0; transform: translateY(16px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.hall-hero.arrive .hall-hero-inner > * { animation: hall-arrive 1s cubic-bezier(.2, .7, .2, 1) both; }
+.hall-hero.arrive .hall-hero-inner > :nth-child(1) { animation-delay: .5s; }
+.hall-hero.arrive .hall-hero-inner > :nth-child(2) { animation-delay: .62s; }
+.hall-hero.arrive .hall-hero-inner > :nth-child(3) { animation-delay: .74s; }
+.hall-hero.arrive .hall-hero-inner > :nth-child(4) { animation-delay: .9s; }
+.hall-hero.arrive .hall-hero-inner > :nth-child(5) { animation-delay: 1.05s; }
+@keyframes hall-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.hall-hero.arrive + .hall-body { animation: hall-rise 1s 1.1s cubic-bezier(.2, .7, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .hall-hero.arrive .hall-hero-inner > *, .hall-hero.arrive + .hall-body { animation: none; } }
 .intro-gacha { background: #ffe3f1; } .intro-space { background: #07051a; } .intro-mecha { background: #0f141c; }
 .intro-skip { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); min-height: 44px; padding: 8px 18px;
   background: rgba(0, 0, 0, .55); color: #fff; border: 1px solid rgba(255, 255, 255, .5); border-radius: 999px; font-size: 15px; letter-spacing: .1em; backdrop-filter: blur(4px);

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Hall } from '@ptt/shared'
 import { INTRO_MS } from './scenes'
-import { kaijuRealHero, kaijuRealIntro, makeLayers } from './kaijuReal'
+import { kaijuRealHero, kaijuRealIntro, kaijuRealOutro, makeLayers, markReveal } from './kaijuReal'
 import { createMecha } from './mechaArt'
 import { createSpace } from './spaceArt'
 import { createGacha } from './gachaArt'
@@ -12,7 +12,10 @@ import { sfx } from '../lib/sound'
 /** 四館都用高解析度畫布，各自一種畫風（首頁地圖才是 8-bit） */
 const ART = { mecha: createMecha, space: createSpace, gacha: createGacha }
 
-interface Painter { draw: (t: number, k?: number) => void }
+interface Painter { draw: (t: number, k?: number) => void; outro?: (t: number, p: number) => void }
+
+/** 開場播放中：頁首的循環場景先暫停，兩張畫布不要搶效能（開場才會順） */
+let introBusy = false
 
 function setup(c: HTMLCanvasElement, hall: Hall, cssW: number, cssH: number, mode: 'hero' | 'intro'): Painter {
   const ctx = c.getContext('2d')!
@@ -27,6 +30,7 @@ function setup(c: HTMLCanvasElement, hall: Hall, cssW: number, cssH: number, mod
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
         if (mode === 'intro') kaijuRealIntro(ctx, L, k, t); else kaijuRealHero(ctx, L, t)
       },
+      outro: (t, p) => { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); kaijuRealOutro(ctx, L, p, t) },
     }
   }
   const art = ART[hall](cssW, cssH, modePref.get() === 'night')
@@ -49,15 +53,16 @@ export function HallScene({ hall, className = '' }: { hall: Hall; className?: st
     let raf = 0, visible = true, last = 0
     const still = reducedMotion()
     const resize = () => {
-      const r = c.parentElement!.getBoundingClientRect()
+      // 量畫布自己的大小（手機上畫布只是頁首上方的一條橫幅，不是整個頁首）
+      const r = c.getBoundingClientRect()
       painter = setup(c, hall, Math.max(1, r.width), Math.max(1, r.height), 'hero')
       painter.draw(still ? 4000 : performance.now())
     }
-    const ro = new ResizeObserver(resize); ro.observe(c.parentElement!)
+    const ro = new ResizeObserver(resize); ro.observe(c)
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting }); io.observe(c)
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
-      if (still || !visible || document.hidden || !painter) return
+      if (still || !visible || document.hidden || !painter || introBusy) return
       if (now - last < 33) return // 30fps 就很順，省電
       last = now
       painter.draw(now)
@@ -70,47 +75,72 @@ export function HallScene({ hall, className = '' }: { hall: Hall; className?: st
 
 const seenKey = (h: Hall) => `ptt:intro:${h}`
 
-/** 進館開場：第一次完整播放；同一次瀏覽再進來播短版；任何鍵或點擊略過 */
-export function HallIntro({ hall, onDone }: { hall: Hall; onDone: () => void }) {
+/** 收尾（粉塵散開、露出網頁）的長度；只有怪獸館有 */
+const OUTRO_MS: Partial<Record<Hall, number>> = { kaiju: 2200 }
+
+/**
+ * 進館開場：第一次完整播放；同一次瀏覽再進來播短版；任何鍵或點擊略過。
+ * 怪獸館播完不是整片淡出，而是畫布變透明、粉塵一團團散開，網頁和巨獸從塵裡露出來（onReveal 通知頁面開始進場動畫）。
+ */
+export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () => void; onReveal?: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const [leaving, setLeaving] = useState(false)
+  const [phase, setPhase] = useState<'play' | 'clearing' | 'leaving'>('play')
   const done = useRef(false)
+  const cb = useRef({ onDone, onReveal }); cb.current = { onDone, onReveal }
   // 看過完整版沒有：只在一開始讀一次，播完才寫入（避免開發模式重跑 effect 時誤判）
   const [seen] = useState(() => { try { return sessionStorage.getItem(seenKey(hall)) === '1' } catch { return false } })
+  const stop = useRef<() => void>(() => {})
   useEffect(() => {
     const c = ref.current
     if (!c) return
     const total = INTRO_MS[hall] * (seen ? 0.45 : 1)
     const startK = seen ? 0.42 : 0
     const painter = setup(c, hall, window.innerWidth, window.innerHeight, 'intro')
+    const outMs = painter.outro ? OUTRO_MS[hall] ?? 0 : 0
     const t0 = performance.now()
-    let raf = 0, cue = 0
-    const finish = () => {
+    let raf = 0, cue = 0, outAt = 0
+    introBusy = true
+    const remember = () => { try { sessionStorage.setItem(seenKey(hall), '1') } catch { /* 忽略 */ } }
+    // 直接結束（略過、或沒有收尾的館）：整層淡出
+    const leave = () => {
       if (done.current) return
-      done.current = true
-      try { sessionStorage.setItem(seenKey(hall), '1') } catch { /* 忽略 */ }
-      setLeaving(true)
-      setTimeout(onDone, hall === 'kaiju' ? 900 : 320)
+      done.current = true; introBusy = false; remember()
+      cancelAnimationFrame(raf)
+      if (!outAt) { markReveal(performance.now()); cb.current.onReveal?.() }
+      setPhase('leaving')
+      setTimeout(() => cb.current.onDone(), 320)
     }
+    stop.current = leave
     const loop = (now: number) => {
+      raf = requestAnimationFrame(loop)
+      if (outAt) {
+        const p = (now - outAt) / outMs
+        if (p >= 1) { cancelAnimationFrame(raf); done.current = true; cb.current.onDone(); return }
+        painter.outro!(now, p)
+        return
+      }
       const k = startK + ((now - t0) / total) * (1 - startK)
       painter.draw(now, Math.min(1, k))
       // 音效時間點
       if (hall === 'kaiju' && cue === 0 && k > 0.22) { cue = 1; sfx('roar') }
       if (hall === 'kaiju' && cue === 1 && k > 0.5) { cue = 2; sfx('stomp') }
       if (hall !== 'kaiju' && cue === 0 && k > 0.5) { cue = 1; sfx(hall === 'mecha' ? 'laser' : hall === 'space' ? 'launch' : 'pop') }
-      if (k >= 1) { finish(); return }
-      raf = requestAnimationFrame(loop)
+      if (k < 1) return
+      if (!outMs) { leave(); return }
+      // 進入收尾：頁首場景恢復播放，巨獸同時開始咆哮
+      outAt = now; introBusy = false; remember()
+      markReveal(now); cb.current.onReveal?.()
+      setPhase('clearing')
     }
     raf = requestAnimationFrame(loop)
-    const skip = () => { cancelAnimationFrame(raf); finish() }
+    const skip = () => leave()
     window.addEventListener('keydown', skip)
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', skip) }
-  }, [hall, onDone, seen])
+    return () => { cancelAnimationFrame(raf); introBusy = false; window.removeEventListener('keydown', skip) }
+  }, [hall, seen])
   return (
-    <div className={`hall-intro intro-${hall}${leaving ? ' leaving' : ''}`} onClick={() => { if (!done.current) { done.current = true; setLeaving(true); setTimeout(onDone, 320) } }} role="presentation">
+    <div className={`hall-intro intro-${hall} ${phase}`} onClick={() => stop.current()} role="presentation">
       <canvas ref={ref} aria-hidden />
-      <button type="button" className="intro-skip" onClick={(e) => { e.stopPropagation(); if (!done.current) { done.current = true; setLeaving(true); setTimeout(onDone, 320) } }}>略過 ▶▶</button>
+      {phase === 'play' && <button type="button" className="intro-skip" onClick={(e) => { e.stopPropagation(); stop.current() }}>略過 ▶▶</button>}
     </div>
   )
 }

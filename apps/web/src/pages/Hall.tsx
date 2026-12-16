@@ -34,6 +34,7 @@ function HallPage({ hall }: { hall: HallId }) {
   const toast = useToast()
   const pico = usePico()
   const [intro, setIntro] = useState(() => shouldPlayIntro() && !loc.hash)
+  const [arrive, setArrive] = useState(false)
   const { q, page, set, clear, active } = useQueryState(KEYS)
   const [kw, setKw] = useState(q.q)
   const listTop = useRef<HTMLDivElement>(null)
@@ -61,9 +62,9 @@ function HallPage({ hall }: { hall: HallId }) {
 
   return (
     <div className={`hall-page hall-${hall}`}>
-      {intro && <HallIntro hall={hall} onDone={() => setIntro(false)} />}
+      {intro && <HallIntro hall={hall} onDone={() => setIntro(false)} onReveal={() => setArrive(true)} />}
 
-      <header className="hall-hero">
+      <header className={arrive ? 'hall-hero arrive' : 'hall-hero'}>
         <HallScene hall={hall} />
         <div className="hall-hero-inner">
           <Crumbs items={[{ label: '地圖', to: '/' }, { label: info.name }]} />

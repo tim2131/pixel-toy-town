@@ -156,28 +156,38 @@ function draw3D(ctx: Ctx, w: number, h: number, kx: number, kb: number, s: numbe
 /** 沒有瞳孔的白眼：調色之後才畫，在霧裡泛著冷白光 */
 function eyeGlow(ctx: Ctx, s: number, t: number, boost = 1) {
   const k = k3(); if (!k) return
-  const e = k.eye(), r = 16 * s * e.s * boost, f = 0.85 + Math.sin(t / 330) * 0.08
+  // 只是眼睛本身的冷光，不要變成一顆燈泡：半徑固定，咆哮時只加亮度
+  const e = k.eye(), r = 9 * s * e.s, f = (0.85 + Math.sin(t / 330) * 0.08) * Math.min(1.35, boost)
   const g = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, r)
-  g.addColorStop(0, `rgba(245,248,255,${0.75 * f})`); g.addColorStop(0.18, `rgba(220,230,245,${0.35 * f})`); g.addColorStop(1, 'rgba(200,210,230,0)')
+  g.addColorStop(0, `rgba(245,248,255,${Math.min(0.9, 0.7 * f)})`); g.addColorStop(0.25, `rgba(220,230,245,${0.28 * f})`); g.addColorStop(1, 'rgba(200,210,230,0)')
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(e.x - r, e.y - r, r * 2, r * 2); ctx.restore()
 }
 
 /** 開場結束的時間點：主視覺的巨獸從粉塵裡現身並咆哮 */
 let REVEAL_AT = -1e9
+/** 開場收尾時呼叫：主視覺的巨獸從這一刻起咆哮 */
+export const markReveal = (t: number) => { REVEAL_AT = t }
+/** 頭頂（含咆哮時抬頭、背棘）相對於身高的比例，用來保證頭不出畫面 */
+const HEAD_TOP = 1.07
 export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   const { w, h } = L
   sky(ctx, w, h, t)
   ctx.drawImage(L.far, 0, 0)
   fog(ctx, w, h, h * 0.62, h * 0.12, 0.35, t)
-  const kx = (w < 700 ? w * 0.55 : w * 0.66) + Math.sin(t / 14000) * w * 0.05, s = Math.min(1.15, h / 400, w / 640)
+  // 仰角構圖：腳踩在中景建築後面（畫面底下），頭頂一定留在頁首畫面裡、不會被導覽列切到
+  const kb = h * 1.18, top = h * 0.07
+  const kx = (w < 700 ? w * 0.6 : w * 0.68) + Math.sin(t / 14000) * w * 0.035, s = Math.min((kb - top) / (HEAD_TOP * 330), (w * 0.9) / 330)
   const ang = beams(ctx, w, h, t)
   // 光束角度接近巨獸方向時，巨獸輪廓被照亮
   const kAng = Math.atan2(h * 0.62 - h * 0.86, kx - w * 0.68)
   const lit = Math.max(0, 1 - Math.abs(ang[1] - kAng) * 4)
   const pose = idlePose(t)
-  const since = t - REVEAL_AT, roarNow = since > 250 && since < 2100
-  const gl3 = draw3D(ctx, w, h, kx, h * 0.8, s, { jaw: roarNow ? 1 : 0, head: roarNow ? -0.2 + Math.sin(t / 60) * 0.01 : Math.sin(t / 2300) * 0.05 - 0.04, breathe: pose.breathe }, t, (u) => 0.18 + Math.sin(t / 1900 - u * 2.2) * 0.16 * u)
-  if (!gl3) drawKaijuBody(ctx, L.art, kx, h * 0.8, s, pose, lit)
+  // 咆哮：張嘴、抬頭都用緩動接起來，不會一格跳到底
+  const since = t - REVEAL_AT
+  const roar = since < 200 || since > 2700 ? 0 : since < 650 ? ease((since - 200) / 450) : since < 2100 ? 1 : 1 - ease((since - 2100) / 600)
+  const idleHead = Math.sin(t / 2300) * 0.05 - 0.04
+  const gl3 = draw3D(ctx, w, h, kx, kb, s, { jaw: roar, head: idleHead + (-0.2 - idleHead + Math.sin(t / 60) * 0.012) * roar, breathe: pose.breathe }, t, (u) => 0.18 + Math.sin(t / 1900 - u * 2.2) * 0.16 * u)
+  if (!gl3) drawKaijuBody(ctx, L.art, kx, kb, s, pose, lit)
   // 空氣透視：巨獸在中景建築後面，蓋一層薄霧讓牠有距離感
   fog(ctx, w, h, h * 0.5, h * 0.3, 0.22, t)
   fog(ctx, w, h, h * 0.74, h * 0.1, 0.3, t)
@@ -188,16 +198,9 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   grade(ctx, w, h)
   fireGlow(ctx, w, h, t)
   windowFires(ctx, L.fires, t)
-  if (gl3) eyeGlow(ctx, s, t, roarNow ? 1.5 : 1); else drawKaijuGlow(ctx, kx, h * 0.8, s, pose, t)
+  if (gl3) eyeGlow(ctx, s, t, 1 + roar * 0.5); else drawKaijuGlow(ctx, kx, kb, s, pose, t)
   ash(ctx, w, h, t)
   film(ctx, L, t)
-  // 剛從開場接過來：粉塵還沒散，慢慢退開露出巨獸（先露出高處的頭與白眼，地面的塵最後才散）
-  if (since >= 0 && since < 2600) {
-    const a = 1 - ease(clamp01(since / 2600))
-    const g = ctx.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0, `rgba(230,220,202,${a * 0.75})`); g.addColorStop(1, `rgba(222,210,190,${Math.min(1, a * 1.25)})`)
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
-  }
 }
 
 const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2)
@@ -309,7 +312,6 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
   if (since > 0 && since < 0.08) { ctx.fillStyle = `rgba(255,236,200,${0.4 * (1 - since / 0.08)})`; ctx.fillRect(0, 0, w, h) }
   ash(ctx, w, h, t, 120)
   film(ctx, L, t, 1.8)
-  if (k > 0.96) REVEAL_AT = t
   // 掃過之後：粉塵從地面翻湧上來、越來越濃，最後整個畫面變成一片霧白（接著淡出露出內容頁）
   if (k > GONE - 0.05) {
     const p = clamp01((k - (GONE - 0.05)) / 0.34), e = ease(p)
@@ -321,12 +323,8 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
       g.addColorStop(0, `rgba(214,200,176,${0.75 * Math.min(1, p * 1.6)})`); g.addColorStop(0.55, `rgba(200,184,158,${0.4 * Math.min(1, p * 1.6)})`); g.addColorStop(1, 'rgba(200,184,158,0)')
       ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
     }
-    const veil = clamp01((k - 0.62) / 0.24)
-    if (veil > 0) {
-      const vg = ctx.createRadialGradient(w / 2, h * 0.55, 0, w / 2, h * 0.55, Math.max(w, h) * 0.8)
-      vg.addColorStop(0, `rgba(236,228,212,${ease(veil)})`); vg.addColorStop(1, `rgba(222,210,190,${ease(veil)})`)
-      ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h)
-    }
+    const veil = clamp01((k - 0.62) / 0.3)
+    if (veil > 0) dustVeil(ctx, w, h, ease(veil), ease(veil))
   }
   // 新聞片字卡
   if (k < 0.3) {
@@ -335,4 +333,38 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
     ctx.fillStyle = `rgba(240,225,195,${a})`; ctx.font = `${Math.round(Math.min(w, h) / 14)}px "Noto Serif TC", "PingFang TC", serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     ctx.fillText('巨 獸 警 報', w / 2, h * 0.185)
   }
+}
+
+/** 霧白的粉塵幕（開場最後一格與收尾第一格完全相同，接起來不會跳） */
+function dustVeil(ctx: Ctx, w: number, h: number, aTop: number, aBottom: number) {
+  const g = ctx.createLinearGradient(0, 0, 0, h)
+  g.addColorStop(0, `rgba(232,224,208,${aTop})`); g.addColorStop(1, `rgba(220,208,186,${aBottom})`)
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
+}
+
+/**
+ * 收尾：開場畫布變成透明的一層粉塵，蓋在真正的網頁上慢慢散開。
+ * 上面先散（巨獸的頭和白眼最先露出來），地面的塵最後才落定；一團團的塵往上飄、往兩側推開，不是整片平均變淡。
+ */
+const PUFFS = (() => { const r = rng(77); return Array.from({ length: 18 }, (_, i) => ({ x: (i + 0.5) / 18 + (r() - 0.5) * 0.06, y: 0.35 + r() * 0.7, r: 0.28 + r() * 0.22, d: r() < 0.5 ? -1 : 1, v: 0.6 + r() * 0.8, life: 0.55 + r() * 0.45 })) })()
+export function kaijuRealOutro(ctx: Ctx, L: Layers, p: number, t: number) {
+  const { w, h } = L
+  ctx.clearRect(0, 0, w, h)
+  // 整片的霧白：頂端最先退、底部最慢
+  const top = 1 - ease(clamp01(p / 0.5)), bottom = 1 - ease(clamp01((p - 0.08) / 0.62))
+  if (bottom > 0) dustVeil(ctx, w, h, top, bottom)
+  // 一團團還沒散的塵：往上飄、往兩側推開、慢慢變薄
+  for (const f of PUFFS) {
+    const q = clamp01(p / f.life), a = (1 - ease(q)) * 0.7 * clamp01(1.4 - f.y + 0.4) * clamp01(p / 0.12)
+    if (a <= 0.003) continue
+    const cx = w * f.x + f.d * q * w * 0.12 * f.v, cy = h * (f.y - q * 0.22 * f.v)
+    const r = Math.max(w, h) * f.r * (1 + q * 0.5)
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
+    g.addColorStop(0, `rgba(226,216,198,${a})`); g.addColorStop(0.5, `rgba(222,210,190,${a * 0.45})`); g.addColorStop(1, 'rgba(222,210,190,0)')
+    ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
+  }
+  // 還在空中落下的細灰
+  ctx.globalAlpha = Math.max(0, Math.min(1, p / 0.1) * (1 - p * 1.2))
+  ash(ctx, w, h, t, 90)
+  ctx.globalAlpha = 1
 }
