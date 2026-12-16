@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { SessionProvider, useSession } from './lib/session'
 import { ToastProvider } from './lib/toast'
@@ -8,6 +8,7 @@ import { Layout } from './components/Layout'
 import { Loading } from './components/ui'
 import { picoUrl } from './pixel/sprites'
 import Home from './pages/Home'
+import { Boot, shouldBoot } from './components/Boot'
 
 const Hall = lazy(() => import('./pages/Hall'))
 const Product = lazy(() => import('./pages/Product'))
@@ -34,9 +35,11 @@ function RequireLogin({ children, role }: { children: ReactNode; role?: 'admin' 
 }
 
 export default function App() {
+  const [boot, setBoot] = useState(shouldBoot)
   return (
     <BrowserRouter>
-      <SessionProvider splash={<Splash />}>
+      {boot && <Boot onDone={() => setBoot(false)} />}
+      <SessionProvider splash={boot ? <div className="splash" /> : <Splash />}>
         <ToastProvider>
           <TransitionProvider>
             <PicoProvider>

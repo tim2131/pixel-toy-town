@@ -15,6 +15,7 @@ export async function addStamp(db: Db, sbx: string, userId: number, code: StampC
       reward = 'TOWN' + randomBytes(4).toString('hex').toUpperCase()
       const expires = new Date(Date.now() + STAMP_REWARD.days * 86400e3 + 8 * 3600e3).toISOString().slice(0, 10)
       await exec(db, "INSERT INTO coupons (sandbox_id, code, user_id, kind, value, min_spend, usage_limit, expires_at, active) VALUES (?, ?, ?, 'amount', ?, ?, 1, ?, 1)", [sbx, reward, userId, STAMP_REWARD.value, STAMP_REWARD.minSpend, expires])
+      await exec(db, 'INSERT INTO notifications (sandbox_id, user_id, kind, text, link) VALUES (?, ?, ?, ?, ?)', [sbx, userId, 'stamp', `四館章集滿！獲得優惠碼 ${reward}（滿 ${STAMP_REWARD.minSpend} 折 ${STAMP_REWARD.value}）`, '/my/stamps'])
     }
   }
   return { isNew, reward }

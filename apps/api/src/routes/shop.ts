@@ -1,10 +1,11 @@
 // 前台（不需登入）：首頁、主題館、商品列表與搜尋、商品頁、圖片
 import { Router } from 'express'
 import { z } from 'zod'
-import { HALL_INFO, HALLS, isHall, SORTS, type Hall } from '@ptt/shared'
+import { cartMergeSchema, HALL_INFO, HALLS, isHall, SORTS, type Hall } from '@ptt/shared'
+import { body } from '../middleware/validate'
 import { pool, q } from '../db/pool'
 import { badRequest, notFound } from '../lib/errors'
-import { CARD_COLS, like, optionsFor, PRICE_SQL, toCard, toDetail, typeList, typeOfCode } from '../services/shop'
+import { CARD_COLS, like, optionsFor, previewLines, PRICE_SQL, toCard, toDetail, totals, typeList, typeOfCode } from '../services/shop'
 import { boxSummaries } from '../services/kuji'
 
 export const shopRouter = Router()
@@ -121,4 +122,12 @@ shopRouter.get('/img/:id', async (req, res) => {
   res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.send(r.bytes as Buffer)
+})
+
+/** 未登入的購物車：瀏覽器送來商品清單，回傳明細與金額（不需登入） */
+shopRouter.post('/cart/preview', async (req, res) => {
+  const { items } = body(req, cartMergeSchema)
+  const method = req.query.ship === 'store' ? 'store' : 'home'
+  const lines = await previewLines(pool, req.sandbox!.id, items)
+  res.json({ lines, ...totals(lines, method), coupon: null, couponError: '', count: lines.reduce((s, l) => s + l.qty, 0) })
 })

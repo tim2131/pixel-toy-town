@@ -104,3 +104,25 @@ export async function typeList(db: Db, sbx: string, activeOnly = true) {
 export async function typeOfCode(db: Db, sbx: string, code: string) {
   return (await typeList(db, sbx, false)).find((t) => t.code === code) ?? null
 }
+
+/** 訪客購物車預覽：用瀏覽器存的商品與數量算出明細（不寫入資料庫） */
+export async function previewLines(db: Db, sbx: string, items: { productId: number; optionId: number; qty: number }[]): Promise<Line[]> {
+  if (!items.length) return []
+  const ids = [...new Set(items.map((i) => i.productId))]
+  const rows = await q(db, `SELECT ${CARD_COLS}, p.status FROM products p WHERE p.sandbox_id = ? AND p.id IN (?)`, [sbx, ids])
+  const opts = await q(db, 'SELECT id, product_id, label, price_delta, stock FROM product_options WHERE product_id IN (?)', [ids])
+  const out: Line[] = []
+  for (const it of items) {
+    const r = rows.find((x) => Number(x.id) === it.productId)
+    if (!r) continue
+    const card = toCard(r)
+    const o = it.optionId ? opts.find((x) => Number(x.id) === it.optionId && Number(x.product_id) === it.productId) : null
+    const optGone = !!it.optionId && !o
+    const stock = o ? Number(o.stock) : Number(r.stock)
+    const unit = unitPrice(r) + (o ? Number(o.price_delta) : 0)
+    const qty = Math.min(MAX_QTY, it.qty)
+    const problem = r.status !== 'active' ? '商品已下架' : optGone ? '這個選項已經停售' : (!o && card.hasOptions) ? '請重新選擇規格' : r.badge === 'preorder' ? null : stock <= 0 ? '已售完' : qty > stock ? `庫存只剩 ${stock} 件` : null
+    out.push({ product: card, option: o ? { id: Number(o.id), label: String(o.label), priceDelta: Number(o.price_delta) } : null, qty, unit, amount: unit * qty, problem })
+  }
+  return out
+}

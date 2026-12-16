@@ -41,6 +41,7 @@ authRouter.get('/session', sandboxLimiter, ensureSandbox, async (req, res) => {
   const owner = req.sandbox!.permanent
   res.json({
     csrf, me, visits: Number(v?.n ?? 0), cart: req.user ? await cartCount(req.sandbox!.id, req.user.id) : 0,
+    unread: req.user ? Number((await q(pool, 'SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', [req.user.id]))[0]?.n ?? 0) : 0,
     password: owner ? '' : DEMO_PASSWORD, accounts: owner ? [] : DEMO_ACCOUNTS,
     mode: owner ? 'owner' : 'demo', ownerLogin: !!config.ownerPassword, ownerEmail: config.ownerPassword ? config.OWNER_EMAIL : '',
   })

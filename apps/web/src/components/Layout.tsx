@@ -53,7 +53,7 @@ function ModeIcon({ mode }: { mode: 'day' | 'night' }) {
 }
 
 export function Layout() {
-  const { me, cart, setCart } = useSession()
+  const { me, cart, setCart, unread } = useSession()
   const sound = useSoundPref()
   const mode = useMode()
   const pico = usePico()
@@ -93,7 +93,7 @@ export function Layout() {
               <button type="button" className="hud-icon mode-btn" aria-label={mode === 'day' ? '切換成夜間模式' : '切換成日間模式'} title={mode === 'day' ? '日間模式' : '夜間模式'}
                 onClick={() => { sfx('select'); modePref.set(mode === 'day' ? 'night' : 'day') }}><ModeIcon mode={mode} /></button>
               {me
-                ? <Link to={me.role === 'admin' ? '/admin' : '/my'} className="hud-icon hud-me" aria-label={me.role === 'admin' ? '管理後台' : '會員中心'}><span>{me.name.slice(0, 1)}</span></Link>
+                ? <Link to={me.role === 'admin' ? '/admin' : '/my'} className="hud-icon hud-me" aria-label={`${me.role === 'admin' ? '管理後台' : '會員中心'}${unread ? `，${unread} 則未讀通知` : ''}`}><span>{me.name.slice(0, 1)}</span>{unread > 0 && <b className="hud-count">{unread > 9 ? '9+' : unread}</b>}</Link>
                 : <Link to="/login" className="hud-link hud-login">登入</Link>}
               <Link to="/cart" className="hud-icon hud-cart" data-cart-target aria-label={`購物車，${cart} 件`}>
                 <Px name="bag" />{cart > 0 && <b className="hud-count">{cart > 99 ? '99+' : cart}</b>}
