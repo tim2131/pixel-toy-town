@@ -3,7 +3,8 @@
 import { rng } from '../pixel/grid'
 import { buildCity, type Fire } from './kaijuCity'
 import { drawHouse, makeHouse, type House } from './kaijuHouse'
-import { drawKaijuBody, drawKaijuGlow, drawTailCloseup, idlePose, makeKaijuArt, type KaijuArt } from './kaijuPaint'
+import { createKaiju3D, tailChain, type Kaiju3D } from './kaijuGL'
+import { drawTailStrips, TAIL_PIVOT_PT, TAIL_SEGS, tailSpan, drawKaijuBody, drawKaijuGlow, drawTailCloseup, idlePose, makeKaijuArt, type KaijuArt } from './kaijuPaint'
 
 type Ctx = CanvasRenderingContext2D
 interface Layers { w: number; h: number; far: HTMLCanvasElement; mid: HTMLCanvasElement; near: HTMLCanvasElement; noise: HTMLCanvasElement; art: KaijuArt; dpr: number; fires: Fire[] }
@@ -138,18 +139,63 @@ function film(ctx: Ctx, L: Layers, t: number, flicker = 1) {
 }
 
 /** 頁首循環場景 */
+/* ------------------------------------------------------------ 立體巨獸（WebGL）；不支援時退回平面版 */
+let K3: Kaiju3D | null | undefined
+const k3 = () => (K3 === undefined ? (K3 = createKaiju3D()) : K3)
+const TAILBUF = new Float32Array(48)
+const fireFlicker = (t: number) => 0.82 + Math.sin(t / 170) * 0.09 + Math.sin(t / 61) * 0.05
+function draw3D(ctx: Ctx, w: number, h: number, kx: number, kb: number, s: number, pose: { jaw: number; head: number; breathe: number }, t: number, yawAt: (u: number) => number, frontOnly = false, smear = 0, lift = 0) {
+  const k = k3()
+  if (!k) return false
+  tailChain(yawAt, TAILBUF, lift)
+  k.render(w, h, kx, kb, 330 * s, { t, jaw: pose.jaw, head: pose.head, breathe: pose.breathe, fire: fireFlicker(t) }, TAILBUF, Math.min(0.6, 820 / w), frontOnly)
+  if (smear > 0.5 && 'filter' in ctx) { ctx.save(); ctx.globalAlpha = 0.55; ctx.filter = `blur(${Math.round(smear)}px)`; ctx.drawImage(k.canvas, 0, 0, w, h); ctx.restore() }
+  ctx.drawImage(k.canvas, 0, 0, w, h)
+  return true
+}
+/** 立體版：尾巴每一欄掃到房子的時間（用實際投影算，跟畫面一致） */
+const HIT3 = new WeakMap<object, { key: string; arr: number[] }>()
+function hits3D(L: Layers, w: number, h: number, hx: number, hw: number, base: number, hh: number) {
+  const key = `${w}x${h}`, c = HIT3.get(L)
+  if (c && c.key === key) return c.arr
+  const K = k3()!, arr: number[] = [], buf = new Float32Array(48)
+  for (let c2 = 0; c2 < 17; c2++) {
+    const cx = hx - hw / 2 + (c2 / 16) * hw
+    let hit = 0.6
+    outer: for (let k = 0.42; k < 0.8; k += 0.0025) {
+      tailChain((u) => introYaw(k, u), buf, introLift(k))
+      for (let i = 0; i < 12; i++) { const p = K.project(buf[i * 4], buf[i * 4 + 1], buf[i * 4 + 2]); if (p.s > 1.25 && Math.abs(p.x - cx) < hw / 10 && p.y > base - hh && p.y < base + 20) { hit = k; break outer } }
+    }
+    arr.push(hit)
+  }
+  HIT3.set(L, { key, arr })
+  return arr
+}
+const introLift = (k: number) => (k < 0.34 ? 0 : k < 0.44 ? ease((k - 0.34) / 0.1) : k < 0.7 ? 1 : 1 - ease(clamp01((k - 0.7) / 0.16)))
+const introYaw = (k: number, u: number) => { const f = Math.pow(u, 1.3); return rootYaw(k - 0.075 * f) + 0.06 * Math.sin(k * 55 - u * 6) * f * clamp01(yawSpeed(k) / 5) }
+const yawSpeed = (k: number) => Math.abs(rootYaw(k + 0.004) - rootYaw(k - 0.004)) / 0.008 / 2
+/** 沒有瞳孔的白眼：調色之後才畫，在霧裡泛著冷白光 */
+function eyeGlow(ctx: Ctx, s: number, t: number, boost = 1) {
+  const k = k3(); if (!k) return
+  const e = k.eye(), r = 16 * s * e.s * boost, f = 0.85 + Math.sin(t / 330) * 0.08
+  const g = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, r)
+  g.addColorStop(0, `rgba(245,248,255,${0.75 * f})`); g.addColorStop(0.18, `rgba(220,230,245,${0.35 * f})`); g.addColorStop(1, 'rgba(200,210,230,0)')
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(e.x - r, e.y - r, r * 2, r * 2); ctx.restore()
+}
+
 export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   const { w, h } = L
   sky(ctx, w, h, t)
   ctx.drawImage(L.far, 0, 0)
   fog(ctx, w, h, h * 0.62, h * 0.12, 0.35, t)
-  const kx = (w < 700 ? w * 0.55 : w * 0.66) + Math.sin(t / 14000) * w * 0.05, s = Math.min(1.25, h / 330, w / 560)
+  const kx = (w < 700 ? w * 0.55 : w * 0.66) + Math.sin(t / 14000) * w * 0.05, s = Math.min(1.15, h / 400, w / 640)
   const ang = beams(ctx, w, h, t)
   // 光束角度接近巨獸方向時，巨獸輪廓被照亮
   const kAng = Math.atan2(h * 0.62 - h * 0.86, kx - w * 0.68)
   const lit = Math.max(0, 1 - Math.abs(ang[1] - kAng) * 4)
   const pose = idlePose(t)
-  drawKaijuBody(ctx, L.art, kx, h * 0.8, s, pose, lit)
+  const gl3 = draw3D(ctx, w, h, kx, h * 0.8, s, { jaw: 0, head: Math.sin(t / 2300) * 0.05 - 0.04, breathe: pose.breathe }, t, (u) => 0.18 + Math.sin(t / 1900 - u * 2.2) * 0.16 * u)
+  if (!gl3) drawKaijuBody(ctx, L.art, kx, h * 0.8, s, pose, lit)
   // 空氣透視：巨獸在中景建築後面，蓋一層薄霧讓牠有距離感
   fog(ctx, w, h, h * 0.5, h * 0.3, 0.22, t)
   fog(ctx, w, h, h * 0.74, h * 0.1, 0.3, t)
@@ -160,12 +206,70 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   grade(ctx, w, h)
   fireGlow(ctx, w, h, t)
   windowFires(ctx, L.fires, t)
-  drawKaijuGlow(ctx, kx, h * 0.8, s, pose, t)
+  if (gl3) eyeGlow(ctx, s, t); else drawKaijuGlow(ctx, kx, h * 0.8, s, pose, t)
   ash(ctx, w, h, t)
   film(ctx, L, t)
 }
 
 /** 開場：霧中巨影 → 地面震動 → 尾巴橫掃抹平前景的老房子 → 煙塵散去露出頁面（k 為 0～1 的進度） */
+/* ------------------------------------------------------------ 開場尾巴的運動（立體甩尾） */
+// 尾巴繞著巨獸的髖部在水平面上轉（yaw）：0 = 往右後方，π/2 = 朝鏡頭，π = 往左。
+// 越靠近鏡頭的段落透視越大；每一節的角度比尾根慢半拍，所以甩動時自然彎成弧線、最後尾錘甩過頭再回來。
+const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2)
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+function rootYaw(k: number) {
+  if (k < 0.3) return 0
+  if (k < 0.42) return -0.38 * ease((k - 0.3) / 0.12) // 蓄力：先往後拉
+  if (k < 0.68) { const u = (k - 0.42) / 0.26; return -0.38 + 3.66 * ease(u) } // 甩：掃過鏡頭前
+  return 3.28 - 0.18 * ease(clamp01((k - 0.68) / 0.16)) // 收：稍微回彈
+}
+const TAIL_CACHE = new WeakMap<object, { key: string; v: ReturnType<typeof buildKin> }>()
+function tailKin(L: Layers, w: number, h: number, base: number, hh: number, hw: number, hx: number, kx: number, kb: number, ks: number) {
+  const key = `${w}x${h}`
+  const c = TAIL_CACHE.get(L)
+  if (c && c.key === key) return c.v
+  const v = buildKin(L, w, h, base, hh, hw, hx, kx, kb, ks)
+  TAIL_CACHE.set(L, { key, v }); return v
+}
+function buildKin(L: Layers, w: number, h: number, base: number, hh: number, hw: number, hx: number, kx: number, kb: number, ks: number) {
+  const N = TAIL_SEGS, span = tailSpan(L.art)
+  const segU = span.len / N, segW = segU * ks // 每段在「世界」中的長度（以畫面 px 計，深度 0 時）
+  const Lw = span.len * ks
+  const F = Lw * 1.15 // 鏡頭焦距：尾巴甩到最近時放大約 2.5 倍
+  const hipX = kx + TAIL_PIVOT_PT.x * ks, hipY = kb + TAIL_PIVOT_PT.y * ks
+  const groundY = base
+  const yaws = (k: number) => { const out: number[] = []; for (let i = 0; i <= N; i++) { const f = Math.pow(i / N, 1.3); out.push(rootYaw(k - 0.075 * f) + 0.06 * Math.sin(k * 55 - i * 0.55) * f * clamp01(speed(k) / 5)) } return out }
+  function speed(k: number) { return Math.abs(rootYaw(k + 0.004) - rootYaw(k - 0.004)) / 0.008 / 2 }
+  /** 3D 點 → 畫面：z 朝鏡頭為正；鏡頭略高於地面，所以越近越往下 */
+  const proj = (X: number, Y: number, Z: number) => { const s = F / Math.max(F * 0.3, F - Z); return { x: hipX + X * s, y: hipY + (Y + Z * 0.28) * s, s } }
+  const strips = (k: number) => {
+    const y = yaws(k), out: { x: number; y: number; ang: number; len: number; thick: number }[] = []
+    let X = 0, Y = 0, Z = 0
+    for (let i = 0; i < N; i++) {
+      const a = (y[i] + y[i + 1]) / 2, drop = 0.1 * (i / N) // 尾端微微下垂
+      const nx = X + Math.cos(a) * segW, nz = Z + Math.sin(a) * segW, ny = Y + drop * segW
+      const p0 = proj(X, Y, Z), p1 = proj(nx, ny, nz)
+      out.push({ x: p0.x, y: p0.y, ang: Math.atan2(p1.y - p0.y, p1.x - p0.x), len: Math.hypot(p1.x - p0.x, p1.y - p0.y), thick: ks * (p0.s + p1.s) / 2 })
+      X = nx; Y = ny; Z = nz
+    }
+    return out
+  }
+  // 尾巴中心線（圖裡尾巴本身往下彎，用每段的粗細估）
+  const points = (k: number) => strips(k).map((st, i) => { const d = (8 + 82 * Math.pow(i / N, 2)) * st.thick; const c = Math.cos(st.ang) < 0 ? -1 : 1; return [st.x - Math.sin(st.ang) * d * c, st.y + Math.cos(st.ang) * d * c, st.thick / ks] as [number, number, number] })
+  // 每一欄被掃到的時間：尾巴靠近鏡頭（在房子前面那一層）且壓進那一欄
+  const COLS = 17, hitArr: number[] = []
+  const top = base - hh * 0.9
+  for (let c = 0; c < COLS; c++) {
+    const cx = hx - hw / 2 + (c / (COLS - 1)) * hw
+    let hit = 0.62
+    for (let k = 0.4; k < 0.8; k += 0.002) if (points(k).some(([x, y, s]) => s > 1.25 && Math.abs(x - cx) < hw / 12 && y > top && y < groundY)) { hit = k; break }
+    hitArr.push(hit)
+  }
+  const hitK = (col: number) => { const f = clamp01(col) * (COLS - 1), i = Math.min(COLS - 2, Math.floor(f)); return hitArr[i] + (hitArr[i + 1] - hitArr[i]) * (f - i) }
+  const draw = (ctx: Ctx, k: number, t: number, warm = 0.8) => drawTailStrips(ctx, L.art, strips(k), 0.35 + Math.sin(t / 90) * 0.05, warm)
+  return { draw, points, hitK, speed }
+}
+
 const HOUSES = new WeakMap<object, { house: House; fonts: boolean; w: number }>()
 function houseFor(L: Layers, hw: number) {
   const fontsOk = typeof document !== 'undefined' && document.fonts?.check?.('900 26px "Noto Serif TC"')
@@ -181,40 +285,47 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
   sky(ctx, w, h, t)
   ctx.drawImage(L.far, 0, 0)
   fog(ctx, w, h, h * 0.62, h * 0.14, 0.45, t)
-  const ks = Math.min(1.45, h / 300, w / (w < 700 ? 290 : 520)), kx = w * (w < 700 ? 0.84 : 0.72), kb = h * (w < 700 ? 0.74 : 0.84)
+  const ks = Math.min(1.42, h / 340, w / (w < 700 ? 300 : 560)), kx = w * (w < 700 ? 0.8 : 0.72), kb = h * (w < 700 ? 0.74 : 0.86)
   const roar = k > 0.18 && k < 0.42
-  const pose = { ...idlePose(t), head: roar ? -0.16 + Math.sin(t / 60) * 0.01 : idlePose(t).head, jaw: roar ? 1 : 0, tail: k > 0.36 && k < 0.6 ? -0.25 : idlePose(t).tail }
-  drawKaijuBody(ctx, L.art, kx, kb, ks, pose, k > 0.12 ? 0.7 : 0.2)
+  const idle = idlePose(t)
+  const sweeping = k > 0.3 && k < 0.86
+  const pose = { ...idle, head: roar ? -0.16 + Math.sin(t / 60) * 0.01 : idle.head, jaw: roar ? 1 : 0, tail: sweeping ? NaN : idle.tail * (1 - clamp01((k - 0.2) / 0.1)) }
+  // 前景：1940 年代兩層木造街屋（在巨獸腳前，比例照真實大小），被甩過來的尾巴一欄一欄掃碎
+  const narrow = w < 700
+  const hx = w * (narrow ? 0.38 : 0.36), base = h * 0.93, hw = Math.min(w * (narrow ? 0.66 : 0.36), h * 0.55)
+  const house = houseFor(L, hw), hh = house.h
+  const head3 = roar ? -0.22 + Math.sin(t / 60) * 0.012 : -0.06 + idle.head
+  const pose3 = { jaw: roar ? 1 : 0, head: head3, breathe: idle.breathe }
+  const gl3 = draw3D(ctx, w, h, kx, kb, ks, pose3, t, (u) => introYaw(k, u), false, 0, introLift(k))
+  let hitK: (col: number) => number
+  let tk: ReturnType<typeof tailKin> | null = null
+  if (gl3) {
+    const arr = hits3D(L, w, h, hx, hw, base, hh)
+    hitK = (col) => { const f = clamp01(col) * 16, i = Math.min(15, Math.floor(f)); return arr[i] + (arr[i + 1] - arr[i]) * (f - i) }
+  } else {
+    tk = tailKin(L, w, h, base, hh, hw, hx, kx, kb, ks)
+    hitK = tk.hitK
+    if (sweeping && k < 0.42) tk.draw(ctx, k, t, 0.55)
+    drawKaijuBody(ctx, L.art, kx, kb, ks, pose, k > 0.12 ? 0.7 : 0.2)
+  }
   fog(ctx, w, h, h * 0.76, h * 0.12, 0.4, t)
   ctx.drawImage(L.mid, 0, 0)
-  // 前景：1940 年代兩層木造街屋（擋住畫面中央），被尾巴依序掃碎
-  const hx = w / 2, base = h * 0.93, hw = Math.min(w * (w < 700 ? 0.96 : 0.62), h * 1.05)
-  const house = houseFor(L, hw), hh = house.h
-  const sweep = Math.min(1, Math.max(0, (k - 0.42) / 0.2))
-  // 尾巴從畫面右側（巨獸那邊）掃進來，尾錘在前、尾根留在畫面外
-  const ts = Math.max(Math.min(3.2, h / 150), w / 250)
-  const tipX = (sk: number) => w - sk * w * 1.05
-  const hitAt = (col: number) => { const cx = hx - hw / 2 + col * hw; return 0.42 + ((w - cx) / (w * 1.05)) * 0.2 }
-  const firstHit = hitAt(1)
-  drawHouse(ctx, house, hx - hw / 2, base - hh, (col) => (k - hitAt(col)) / 0.45, h * 0.9)
-  const drop = k > 0.62 ? ((k - 0.62) / 0.18) ** 1.6 * h * 0.9 : 0
-  const tail = (sk: number) => { ctx.save(); ctx.translate(tipX(sk) + 318 * ts, drop); ctx.scale(-1, 1); drawTailCloseup(ctx, L.art, 0, base - hh * 0.42 - 60 * ts * 0.3, ts, -0.32 + sk * 0.06, t); ctx.restore() }
-  if (k > 0.4 && k < 0.8) {
-    const blur = 'filter' in ctx
-    for (let ghost = 2; ghost >= 1; ghost--) {
-      const sk = Math.max(0, sweep - ghost * 0.05)
-      ctx.save(); ctx.globalAlpha = 0.22 / ghost; if (blur) ctx.filter = `blur(${6 * ghost}px) brightness(0.45)`
-      tail(sk); ctx.restore()
+  const firstHit = hitK(0.95)
+  drawHouse(ctx, house, hx - hw / 2, base - hh, (col) => (k - hitK(col)) / 0.4, h * 0.9)
+  if (sweeping && k >= 0.42) {
+    // 尾巴甩到房子前面的那一段：再畫一次「只有前段尾巴」蓋在房子上（速度快時加動態模糊）
+    const sp = yawSpeed(k)
+    if (gl3) draw3D(ctx, w, h, kx, kb, ks, pose3, t, (u) => introYaw(k, u), true, sp * 1.6, introLift(k))
+    else if (tk) tk.draw(ctx, k, t)
+    // 尾巴掃過地面捲起塵土
+    const K = k3()
+    if (K) for (let i = 4; i < 12; i++) {
+      const p = K.project(TAILBUF[i * 4], 0, TAILBUF[i * 4 + 2]); if (p.s < 1.1 || p.x < -40 || p.x > w + 40) continue
+      const rr = h * 0.06 * p.s * Math.min(1.5, sp / 4 + 0.4)
+      const gd = ctx.createRadialGradient(p.x, base - rr * 0.3, 0, p.x, base - rr * 0.3, rr)
+      gd.addColorStop(0, 'rgba(120,100,78,.3)'); gd.addColorStop(1, 'rgba(120,100,78,0)')
+      ctx.fillStyle = gd; ctx.fillRect(p.x - rr, base - rr * 1.3, rr * 2, rr * 2)
     }
-    // 尾巴掃過的地面捲起塵土
-    const lx = tipX(sweep)
-    for (let i = 0; i < 10; i++) {
-      const dx = lx + i * w * 0.05, rr = h * (0.05 + i * 0.012), cy = base - rr * 0.4 - (i % 3) * 6
-      const gd = ctx.createRadialGradient(dx, cy, 0, dx, cy, rr)
-      gd.addColorStop(0, `rgba(120,100,78,${0.5 * (1 - i / 10)})`); gd.addColorStop(1, 'rgba(120,100,78,0)')
-      ctx.fillStyle = gd; ctx.fillRect(dx - rr, cy - rr, rr * 2, rr * 2)
-    }
-    tail(sweep)
   }
   // 房子還完整時，後面的窗火與巨獸發光不能透到房子前面
   const maskHouse = (fn: () => void) => {
@@ -235,7 +346,7 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
   ctx.drawImage(L.near, 0, 0)
   grade(ctx, w, h)
   fireGlow(ctx, w, h, t, k > 0.5 ? 1.5 : 1)
-  maskHouse(() => { windowFires(ctx, L.fires, t); drawKaijuGlow(ctx, kx, kb, ks, pose, t, roar ? 1.6 : 1) })
+  maskHouse(() => { windowFires(ctx, L.fires, t); if (gl3) eyeGlow(ctx, ks, t, roar ? 1.5 : 1); else drawKaijuGlow(ctx, kx, kb, ks, pose, t, roar ? 1.6 : 1) })
   ctx.restore()
   ash(ctx, w, h, t, 110)
   film(ctx, L, t, 1.6)
