@@ -1,0 +1,124 @@
+// 冒煙測試：主要頁面能開、主要流程走得通、主控台沒有錯誤
+import { expect, loginDemo, test } from './fixtures'
+
+test.describe('前台瀏覽', () => {
+  test('首頁地圖畫得出來，可以進主題館 @mobile', async ({ page, errors }) => {
+    await page.goto('/')
+    const map = page.locator('canvas').first()
+    await expect(map).toBeVisible()
+    const box = await map.boundingBox()
+    expect(box!.width).toBeGreaterThan(300)
+  })
+
+  test('主題館：開場動畫播完會自己收掉，頁首與商品出現 @mobile', async ({ page }) => {
+    await page.goto('/hall/kaiju')
+    // 第一次開時開發伺服器要先編譯，給久一點
+    await expect(page.locator('.hall-intro')).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('.hall-intro')).toHaveCount(0, { timeout: 15_000 })
+    await expect(page.getByRole('heading', { level: 1, name: /怪獸館/ })).toBeVisible()
+    await expect(page.locator('.p-card').first()).toBeVisible()
+  })
+
+  test('主題館：按「略過」立刻結束開場', async ({ page }) => {
+    await page.goto('/hall/mecha')
+    await page.getByRole('button', { name: /略過/ }).click()
+    await expect(page.locator('.hall-intro')).toHaveCount(0, { timeout: 3_000 })
+  })
+
+  test('四個館都能開（帶 # 直接略過開場）', async ({ page }) => {
+    for (const h of ['kaiju', 'mecha', 'space', 'gacha']) {
+      await page.goto(`/hall/${h}#list`)
+      await expect(page.locator('.hall-title')).toBeVisible()
+      await expect(page.locator('.p-card').first()).toBeVisible()
+    }
+  })
+
+  test('全部商品：搜尋與篩選', async ({ page }) => {
+    await page.goto('/shop')
+    await expect(page.locator('.p-card').first()).toBeVisible()
+    await page.goto('/shop?q=怪獸')
+    await expect(page.locator('.p-card').first()).toBeVisible()
+    await page.goto('/shop?q=完全不存在的玩具zzz')
+    await expect(page.getByText(/找不到|沒有符合/).first()).toBeVisible()
+  })
+
+  test('資訊頁都能開，未知網址顯示 404', async ({ page }) => {
+    for (const path of ['/news', '/release', '/guide', '/faq', '/kuji-rules', '/about', '/contact', '/privacy', '/terms']) {
+      await page.goto(path)
+      await expect(page.locator('h1').first(), path).toBeVisible()
+    }
+    await page.goto('/this/page/does-not-exist')
+    await expect(page.getByText('404').first()).toBeVisible()
+  })
+})
+
+test.describe('購物流程', () => {
+  test('訪客加入購物車 → 登入示範會員（購物車合併）→ 結帳 → 模擬付款', async ({ page }) => {
+    // 找一個可以直接加入購物車的商品（有庫存、不用選規格）
+    await page.goto('/shop?instock=1')
+    await expect(page.locator('.p-card-link').first()).toBeVisible()
+    const hrefs = await page.locator('.p-card-link').evaluateAll((as) => as.slice(0, 8).map((a) => a.getAttribute('href')!))
+    let added = false
+    for (const h of hrefs) {
+      await page.goto(h)
+      await expect(page.locator('h1').first()).toBeVisible()
+      const add = page.getByRole('button', { name: /^加入購物車・/ }).first()
+      if (await add.isVisible().catch(() => false)) { await add.click(); added = true; break }
+    }
+    expect(added, '前 8 個有庫存的商品都不能直接加入購物車').toBe(true)
+    await expect(page.locator('.hud-cart')).toHaveAttribute('aria-label', /購物車，[1-9]/)
+    await loginDemo(page, 'member', '/cart')
+    await expect(page).toHaveURL(/\/cart/)
+    await expect(page.locator('.cl-name').first()).toBeVisible()
+    await page.getByRole('button', { name: '前往結帳' }).click()
+    await expect(page).toHaveURL(/\/checkout/)
+    await page.getByRole('button', { name: '下一步：確認訂單' }).click()
+    await page.getByRole('button', { name: /^建立訂單・/ }).click()
+    await page.getByRole('button', { name: '模擬付款' }).click()
+    await expect(page.getByText(/已付款/).first()).toBeVisible()
+  })
+
+  test('一番賞：登入 → 抽 1 抽 → 開獎 → 賞品櫃看得到', async ({ page }) => {
+    await loginDemo(page, 'member', '/kuji')
+    await page.locator('a[href^="/kuji/"]').first().click()
+    await page.getByRole('radio', { name: /1/ }).first().click()
+    await page.getByRole('button', { name: /^抽 1 抽$/ }).click()
+    await page.getByRole('button', { name: '確認付款並開獎' }).click()
+    const show = page.getByRole('dialog', { name: '開獎結果' })
+    await expect(show).toBeVisible()
+    const skip = show.getByRole('button', { name: /略過/ })
+    if (await skip.isVisible().catch(() => false)) await skip.click()
+    await show.getByRole('button', { name: '關閉' }).click()
+    await page.goto('/my/prizes')
+    await expect(page.locator('h1').first()).toBeVisible()
+  })
+})
+
+test.describe('會員中心', () => {
+  test('各分頁都能開 @mobile', async ({ page }) => {
+    await loginDemo(page, 'member', '/my')
+    for (const p of ['', 'orders', 'prizes', 'stamps', 'favorites', 'alerts', 'notifications', 'messages', 'profile']) {
+      await page.goto(`/my/${p}`)
+      await expect(page.locator('main h1, main h2').first(), p || '總覽').toBeVisible()
+    }
+  })
+  test('沒登入進會員中心會被導去登入', async ({ page }) => {
+    await page.goto('/my/orders')
+    await expect(page).toHaveURL(/\/login\?next=/)
+  })
+})
+
+test.describe('管理後台', () => {
+  test('各功能頁都能開', async ({ page }) => {
+    await loginDemo(page, 'admin', '/admin')
+    for (const p of ['', 'products', 'products/new', 'types', 'orders', 'kuji', 'coupons', 'members', 'news', 'reviews', 'messages', 'logs']) {
+      await page.goto(`/admin/${p}`)
+      await expect(page.locator('.a-main, main').first().locator('h1, h2').first(), p || '總覽').toBeVisible()
+    }
+  })
+  test('一般會員進不了後台', async ({ page }) => {
+    await loginDemo(page, 'member', '/')
+    await page.goto('/admin')
+    await expect(page.locator('.a-side')).toHaveCount(0)
+  })
+})

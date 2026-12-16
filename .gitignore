@@ -7,3 +7,7 @@ coverage
 shots/
 tools/figma-portfolio/out/
 tools/figma-portfolio/code*.js
+
+# Playwright
+apps/web/test-results/
+apps/web/playwright-report/
