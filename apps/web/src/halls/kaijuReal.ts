@@ -153,27 +153,6 @@ function draw3D(ctx: Ctx, w: number, h: number, kx: number, kb: number, s: numbe
   ctx.drawImage(k.canvas, 0, 0, w, h)
   return true
 }
-/** 立體版：尾巴每一欄掃到房子的時間（用實際投影算，跟畫面一致） */
-const HIT3 = new WeakMap<object, { key: string; arr: number[] }>()
-function hits3D(L: Layers, w: number, h: number, hx: number, hw: number, base: number, hh: number) {
-  const key = `${w}x${h}`, c = HIT3.get(L)
-  if (c && c.key === key) return c.arr
-  const K = k3()!, arr: number[] = [], buf = new Float32Array(48)
-  for (let c2 = 0; c2 < 17; c2++) {
-    const cx = hx - hw / 2 + (c2 / 16) * hw
-    let hit = 0.6
-    outer: for (let k = 0.42; k < 0.8; k += 0.0025) {
-      tailChain((u) => introYaw(k, u), buf, introLift(k))
-      for (let i = 0; i < 12; i++) { const p = K.project(buf[i * 4], buf[i * 4 + 1], buf[i * 4 + 2]); if (p.s > 1.25 && Math.abs(p.x - cx) < hw / 10 && p.y > base - hh && p.y < base + 20) { hit = k; break outer } }
-    }
-    arr.push(hit)
-  }
-  HIT3.set(L, { key, arr })
-  return arr
-}
-const introLift = (k: number) => (k < 0.34 ? 0 : k < 0.44 ? ease((k - 0.34) / 0.1) : k < 0.7 ? 1 : 1 - ease(clamp01((k - 0.7) / 0.16)))
-const introYaw = (k: number, u: number) => { const f = Math.pow(u, 1.3); return rootYaw(k - 0.075 * f) + 0.06 * Math.sin(k * 55 - u * 6) * f * clamp01(yawSpeed(k) / 5) }
-const yawSpeed = (k: number) => Math.abs(rootYaw(k + 0.004) - rootYaw(k - 0.004)) / 0.008 / 2
 /** 沒有瞳孔的白眼：調色之後才畫，在霧裡泛著冷白光 */
 function eyeGlow(ctx: Ctx, s: number, t: number, boost = 1) {
   const k = k3(); if (!k) return
@@ -211,65 +190,8 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   film(ctx, L, t)
 }
 
-/** 開場：霧中巨影 → 地面震動 → 尾巴橫掃抹平前景的老房子 → 煙塵散去露出頁面（k 為 0～1 的進度） */
-/* ------------------------------------------------------------ 開場尾巴的運動（立體甩尾） */
-// 尾巴繞著巨獸的髖部在水平面上轉（yaw）：0 = 往右後方，π/2 = 朝鏡頭，π = 往左。
-// 越靠近鏡頭的段落透視越大；每一節的角度比尾根慢半拍，所以甩動時自然彎成弧線、最後尾錘甩過頭再回來。
 const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2)
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
-function rootYaw(k: number) {
-  if (k < 0.3) return 0
-  if (k < 0.42) return -0.38 * ease((k - 0.3) / 0.12) // 蓄力：先往後拉
-  if (k < 0.68) { const u = (k - 0.42) / 0.26; return -0.38 + 3.66 * ease(u) } // 甩：掃過鏡頭前
-  return 3.28 - 0.18 * ease(clamp01((k - 0.68) / 0.16)) // 收：稍微回彈
-}
-const TAIL_CACHE = new WeakMap<object, { key: string; v: ReturnType<typeof buildKin> }>()
-function tailKin(L: Layers, w: number, h: number, base: number, hh: number, hw: number, hx: number, kx: number, kb: number, ks: number) {
-  const key = `${w}x${h}`
-  const c = TAIL_CACHE.get(L)
-  if (c && c.key === key) return c.v
-  const v = buildKin(L, w, h, base, hh, hw, hx, kx, kb, ks)
-  TAIL_CACHE.set(L, { key, v }); return v
-}
-function buildKin(L: Layers, w: number, h: number, base: number, hh: number, hw: number, hx: number, kx: number, kb: number, ks: number) {
-  const N = TAIL_SEGS, span = tailSpan(L.art)
-  const segU = span.len / N, segW = segU * ks // 每段在「世界」中的長度（以畫面 px 計，深度 0 時）
-  const Lw = span.len * ks
-  const F = Lw * 1.15 // 鏡頭焦距：尾巴甩到最近時放大約 2.5 倍
-  const hipX = kx + TAIL_PIVOT_PT.x * ks, hipY = kb + TAIL_PIVOT_PT.y * ks
-  const groundY = base
-  const yaws = (k: number) => { const out: number[] = []; for (let i = 0; i <= N; i++) { const f = Math.pow(i / N, 1.3); out.push(rootYaw(k - 0.075 * f) + 0.06 * Math.sin(k * 55 - i * 0.55) * f * clamp01(speed(k) / 5)) } return out }
-  function speed(k: number) { return Math.abs(rootYaw(k + 0.004) - rootYaw(k - 0.004)) / 0.008 / 2 }
-  /** 3D 點 → 畫面：z 朝鏡頭為正；鏡頭略高於地面，所以越近越往下 */
-  const proj = (X: number, Y: number, Z: number) => { const s = F / Math.max(F * 0.3, F - Z); return { x: hipX + X * s, y: hipY + (Y + Z * 0.28) * s, s } }
-  const strips = (k: number) => {
-    const y = yaws(k), out: { x: number; y: number; ang: number; len: number; thick: number }[] = []
-    let X = 0, Y = 0, Z = 0
-    for (let i = 0; i < N; i++) {
-      const a = (y[i] + y[i + 1]) / 2, drop = 0.1 * (i / N) // 尾端微微下垂
-      const nx = X + Math.cos(a) * segW, nz = Z + Math.sin(a) * segW, ny = Y + drop * segW
-      const p0 = proj(X, Y, Z), p1 = proj(nx, ny, nz)
-      out.push({ x: p0.x, y: p0.y, ang: Math.atan2(p1.y - p0.y, p1.x - p0.x), len: Math.hypot(p1.x - p0.x, p1.y - p0.y), thick: ks * (p0.s + p1.s) / 2 })
-      X = nx; Y = ny; Z = nz
-    }
-    return out
-  }
-  // 尾巴中心線（圖裡尾巴本身往下彎，用每段的粗細估）
-  const points = (k: number) => strips(k).map((st, i) => { const d = (8 + 82 * Math.pow(i / N, 2)) * st.thick; const c = Math.cos(st.ang) < 0 ? -1 : 1; return [st.x - Math.sin(st.ang) * d * c, st.y + Math.cos(st.ang) * d * c, st.thick / ks] as [number, number, number] })
-  // 每一欄被掃到的時間：尾巴靠近鏡頭（在房子前面那一層）且壓進那一欄
-  const COLS = 17, hitArr: number[] = []
-  const top = base - hh * 0.9
-  for (let c = 0; c < COLS; c++) {
-    const cx = hx - hw / 2 + (c / (COLS - 1)) * hw
-    let hit = 0.62
-    for (let k = 0.4; k < 0.8; k += 0.002) if (points(k).some(([x, y, s]) => s > 1.25 && Math.abs(x - cx) < hw / 12 && y > top && y < groundY)) { hit = k; break }
-    hitArr.push(hit)
-  }
-  const hitK = (col: number) => { const f = clamp01(col) * (COLS - 1), i = Math.min(COLS - 2, Math.floor(f)); return hitArr[i] + (hitArr[i + 1] - hitArr[i]) * (f - i) }
-  const draw = (ctx: Ctx, k: number, t: number, warm = 0.8) => drawTailStrips(ctx, L.art, strips(k), 0.35 + Math.sin(t / 90) * 0.05, warm)
-  return { draw, points, hitK, speed }
-}
-
 const HOUSES = new WeakMap<object, { house: House; fonts: boolean; w: number }>()
 function houseFor(L: Layers, hw: number) {
   const fontsOk = typeof document !== 'undefined' && document.fonts?.check?.('900 26px "Noto Serif TC"')
@@ -278,78 +200,104 @@ function houseFor(L: Layers, hw: number) {
   return e.house
 }
 
+/**
+ * 開場（新聞片鏡頭語言）：
+ * 0～1.1 秒 寂靜的燃燒街道，前景是 1940 年代的玩具舖；地面低頻震動、屋簷落灰、吊燈晃，巨獸本身完全不入鏡。
+ * 1.1 秒   毫無預警，一條佔滿大半個畫面的巨尾從畫面右側外砸進來（極近鏡頭、強烈動態模糊、鏡頭劇震、閃白），
+ *          玩具舖照尾巴經過的位置被整排掃碎，碎片朝鏡頭噴來。
+ * 1.6 秒起 尾巴已經離開畫面，只剩翻滾的塵土與落下的碎片；塵土裡遠遠亮起一對沒有瞳孔的白眼。
+ */
+const IMPACT = 0.34, GONE = 0.52
+const TAILW = new Float32Array(48)
+/** 特寫尾巴的位置：尾錘在左領頭，尾根往右後方（巨獸那邊）延伸、越遠越高 */
+function closeTail(k: number) {
+  const u = clamp01((k - (IMPACT - 0.035)) / (GONE - IMPACT + 0.035))
+  const X = 6.2 - 22 * (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2) * 0.55 - 22 * u * 0.45
+  for (let i = 0; i < 12; i++) {
+    const s = i / 11 // 0 = 尾錘, 1 = 尾根
+    const lag = Math.sin(u * 9 - s * 2.4) * 0.22 * (1 - s)
+    TAILW[i * 4] = X + s * 10.5
+    TAILW[i * 4 + 1] = 0.55 + s * s * 2.4 + lag
+    TAILW[i * 4 + 2] = -2.7 - s * s * 7.5
+    TAILW[i * 4 + 3] = 0.3 + Math.pow(s, 0.8) * 1.05
+  }
+  return TAILW
+}
+const tailTipX = (k: number, w: number) => { const t = closeTail(k); return w / 2 + (w * 0.87 * t[0]) / -t[2] }
+
 export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
   const { w, h } = L
-  const shake = k > 0.22 && k < 0.7 ? (Math.random() - 0.5) * (k < 0.5 ? 6 : 12) : 0
-  ctx.save(); ctx.translate(shake, shake * 0.4)
+  const since = k - IMPACT
+  // 鏡頭震動：撞擊前是越來越近的低頻悶震，撞擊瞬間劇震後衰減
+  const rumble = k < IMPACT ? Math.max(0, (k - 0.08) / (IMPACT - 0.08)) : 0
+  const hitShake = since > 0 ? Math.max(0, 1 - since / 0.36) ** 1.6 : 0
+  const amp = rumble * (Math.floor(t / 420) % 3 === 0 ? 5 : 1.2) + hitShake * 26
+  const sx = (Math.random() - 0.5) * amp, sy = (Math.random() - 0.5) * amp * 0.7
+  ctx.save(); ctx.translate(sx, sy)
+  // 遠景、中景加一點景深模糊，焦點在前景的玩具舖
+  const dof = 'filter' in ctx && w > 600
   sky(ctx, w, h, t)
+  if (dof) ctx.filter = 'blur(2.2px)'
   ctx.drawImage(L.far, 0, 0)
-  fog(ctx, w, h, h * 0.62, h * 0.14, 0.45, t)
-  const ks = Math.min(1.42, h / 340, w / (w < 700 ? 300 : 560)), kx = w * (w < 700 ? 0.8 : 0.72), kb = h * (w < 700 ? 0.74 : 0.86)
-  const roar = k > 0.18 && k < 0.42
-  const idle = idlePose(t)
-  const sweeping = k > 0.3 && k < 0.86
-  const pose = { ...idle, head: roar ? -0.16 + Math.sin(t / 60) * 0.01 : idle.head, jaw: roar ? 1 : 0, tail: sweeping ? NaN : idle.tail * (1 - clamp01((k - 0.2) / 0.1)) }
-  // 前景：1940 年代兩層木造街屋（在巨獸腳前，比例照真實大小），被甩過來的尾巴一欄一欄掃碎
-  const narrow = w < 700
-  const hx = w * (narrow ? 0.38 : 0.36), base = h * 0.93, hw = Math.min(w * (narrow ? 0.66 : 0.36), h * 0.55)
-  const house = houseFor(L, hw), hh = house.h
-  const head3 = roar ? -0.22 + Math.sin(t / 60) * 0.012 : -0.06 + idle.head
-  const pose3 = { jaw: roar ? 1 : 0, head: head3, breathe: idle.breathe }
-  const gl3 = draw3D(ctx, w, h, kx, kb, ks, pose3, t, (u) => introYaw(k, u), false, 0, introLift(k))
-  let hitK: (col: number) => number
-  let tk: ReturnType<typeof tailKin> | null = null
-  if (gl3) {
-    const arr = hits3D(L, w, h, hx, hw, base, hh)
-    hitK = (col) => { const f = clamp01(col) * 16, i = Math.min(15, Math.floor(f)); return arr[i] + (arr[i + 1] - arr[i]) * (f - i) }
-  } else {
-    tk = tailKin(L, w, h, base, hh, hw, hx, kx, kb, ks)
-    hitK = tk.hitK
-    if (sweeping && k < 0.42) tk.draw(ctx, k, t, 0.55)
-    drawKaijuBody(ctx, L.art, kx, kb, ks, pose, k > 0.12 ? 0.7 : 0.2)
+  ctx.filter = 'none'
+  fog(ctx, w, h, h * 0.62, h * 0.14, 0.5, t)
+  // 尾巴離開後：塵土深處，遠遠的巨獸只露出一點輪廓和白眼
+  const K = k3()
+  const revealA = clamp01((k - 0.7) / 0.2)
+  if (K && revealA > 0) {
+    ctx.save(); ctx.globalAlpha = revealA * 0.75
+    draw3D(ctx, w, h, w * (w < 700 ? 0.7 : 0.74), h * 0.8, Math.min(0.95, h / 520), { jaw: 0, head: -0.1, breathe: 0 }, t, () => 0.15)
+    ctx.restore()
+    fog(ctx, w, h, h * 0.55, h * 0.3, 0.55, t)
   }
-  fog(ctx, w, h, h * 0.76, h * 0.12, 0.4, t)
+  if (dof) ctx.filter = 'blur(1px)'
   ctx.drawImage(L.mid, 0, 0)
-  const firstHit = hitK(0.95)
-  drawHouse(ctx, house, hx - hw / 2, base - hh, (col) => (k - hitK(col)) / 0.4, h * 0.9)
-  if (sweeping && k >= 0.42) {
-    // 尾巴甩到房子前面的那一段：再畫一次「只有前段尾巴」蓋在房子上（速度快時加動態模糊）
-    const sp = yawSpeed(k)
-    if (gl3) draw3D(ctx, w, h, kx, kb, ks, pose3, t, (u) => introYaw(k, u), true, sp * 1.6, introLift(k))
-    else if (tk) tk.draw(ctx, k, t)
-    // 尾巴掃過地面捲起塵土
-    const K = k3()
-    if (K) for (let i = 4; i < 12; i++) {
-      const p = K.project(TAILBUF[i * 4], 0, TAILBUF[i * 4 + 2]); if (p.s < 1.1 || p.x < -40 || p.x > w + 40) continue
-      const rr = h * 0.06 * p.s * Math.min(1.5, sp / 4 + 0.4)
-      const gd = ctx.createRadialGradient(p.x, base - rr * 0.3, 0, p.x, base - rr * 0.3, rr)
-      gd.addColorStop(0, 'rgba(120,100,78,.3)'); gd.addColorStop(1, 'rgba(120,100,78,0)')
-      ctx.fillStyle = gd; ctx.fillRect(p.x - rr, base - rr * 1.3, rr * 2, rr * 2)
-    }
+  ctx.filter = 'none'
+  fog(ctx, w, h, h * 0.78, h * 0.12, 0.35, t)
+  // 前景：玩具舖（佔畫面中央）
+  const hx = w / 2, base = h * 0.95, hw = Math.min(w * (w < 700 ? 0.98 : 0.64), h * 1.08)
+  const house = houseFor(L, hw), hh = house.h
+  // 撞擊前：屋簷落灰
+  if (k < IMPACT + 0.02 && k > 0.1) {
+    const rr = rng(Math.floor(t / 70))
+    ctx.fillStyle = 'rgba(150,130,100,.55)'
+    for (let i = 0; i < 26 * rumble; i++) { const x = hx - hw / 2 + rr() * hw, y = base - hh * (0.76 - rr() * 0.6) + ((t / 3) % 40); ctx.fillRect(x, y, 1.5, 2 + rr() * 3) }
   }
-  // 房子還完整時，後面的窗火與巨獸發光不能透到房子前面
-  const maskHouse = (fn: () => void) => {
-    if (k >= firstHit + 0.04) return fn()
-    ctx.save(); ctx.beginPath(); ctx.rect(-20, -20, w + 40, h + 40); ctx.rect(hx - hw / 2 + 12, base - hh + 8, hw - 24, hh - 8); ctx.clip('evenodd'); fn(); ctx.restore()
+  // 每一欄被掃到的時間：尾錘（最左端）通過那一欄的瞬間
+  const hitAt = (col: number) => { const cx = hx - hw / 2 + col * hw; let lo = IMPACT - 0.04, hi = GONE; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (tailTipX(m, w) > cx) lo = m; else hi = m } return hi }
+  drawHouse(ctx, house, hx - hw / 2, base - hh, (col) => (k - hitAt(col)) / 0.5, h * 1.1)
+  // 巨尾：極近鏡頭，從右側畫面外砸進來
+  if (K && k > IMPACT - 0.04 && k < GONE + 0.02) {
+    K.renderTail(w, h, closeTail(k), fireFlicker(t) * 1.1, Math.min(0.55, 760 / w))
+    // 動態模糊：沿運動方向拖出幾層殘影
+    const v = tailTipX(k - 0.006, w) - tailTipX(k, w)
+    for (let i = 4; i >= 1; i--) { ctx.save(); ctx.globalAlpha = 0.16; if ('filter' in ctx) ctx.filter = 'blur(6px)'; ctx.drawImage(K.canvas, v * i * 0.45, 0, w, h); ctx.restore() }
+    ctx.drawImage(K.canvas, 0, 0, w, h)
   }
-  // 煙塵：從房子位置擴散，最後整片變亮後淡出
-  if (k > 0.5) {
-    const p = Math.min(1, (k - 0.5) / 0.5)
-    for (let i = 0; i < 12; i++) {
-      const cx = hx + (i - 5.5) * hw * 0.12, cy = base - hh * 0.2 - p * hh * 0.2
-      const r = hh * (0.22 + p * 0.6) * (0.7 + (i % 3) * 0.15)
+  // 塵土：撞擊點炸開，往兩側翻滾擴散，慢慢遮住整個畫面再散去
+  if (since > 0) {
+    const p = clamp01(since / 0.6)
+    for (let i = 0; i < 16; i++) {
+      const cx = hx + (i - 7.5) * hw * 0.11 - p * w * 0.08 * ((i % 3) - 1), cy = base - hh * (0.15 + (i % 4) * 0.1) - p * hh * 0.35
+      const r = hh * (0.18 + p * 0.85) * (0.7 + (i % 3) * 0.18)
+      const fade = since < 0.45 ? 1 : Math.max(0, 1 - (since - 0.45) / 0.2)
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
-      g.addColorStop(0, `rgba(140,120,96,${0.55 * (1 - p * 0.7)})`); g.addColorStop(1, 'rgba(140,120,96,0)')
+      g.addColorStop(0, `rgba(118,100,80,${0.62 * fade})`); g.addColorStop(0.6, `rgba(100,84,66,${0.3 * fade})`); g.addColorStop(1, 'rgba(100,84,66,0)')
       ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
     }
   }
   ctx.drawImage(L.near, 0, 0)
   grade(ctx, w, h)
-  fireGlow(ctx, w, h, t, k > 0.5 ? 1.5 : 1)
-  maskHouse(() => { windowFires(ctx, L.fires, t); if (gl3) eyeGlow(ctx, ks, t, roar ? 1.5 : 1); else drawKaijuGlow(ctx, kx, kb, ks, pose, t, roar ? 1.6 : 1) })
+  fireGlow(ctx, w, h, t, since > 0 ? 1.5 : 1)
+  // 房子還沒碎之前，後面的窗火不能透到房子前面
+  if (k < hitAt(0.9)) { ctx.save(); ctx.beginPath(); ctx.rect(-40, -40, w + 80, h + 80); ctx.rect(hx - hw / 2 + 12, base - hh + 8, hw - 24, hh - 8); ctx.clip('evenodd'); windowFires(ctx, L.fires, t); ctx.restore() }
+  else windowFires(ctx, L.fires, t)
+  if (K && revealA > 0) eyeGlow(ctx, Math.min(0.95, h / 520), t, 0.8 * revealA)
   ctx.restore()
-  ash(ctx, w, h, t, 110)
-  film(ctx, L, t, 1.6)
+  // 撞擊瞬間閃白
+  if (since > 0 && since < 0.08) { ctx.fillStyle = `rgba(255,236,200,${0.4 * (1 - since / 0.08)})`; ctx.fillRect(0, 0, w, h) }
+  ash(ctx, w, h, t, 120)
+  film(ctx, L, t, 1.8)
   // 新聞片字卡
   if (k < 0.3) {
     const a = k < 0.04 ? k / 0.04 : k > 0.24 ? (0.3 - k) / 0.06 : 1

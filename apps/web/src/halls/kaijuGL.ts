@@ -83,6 +83,15 @@ float tailFront(vec3 p){float d=1e3;for(int i=0;i<11;i++){if(uTail[i].z+uTail[i+
 float map(vec3 p,out float m){
  m=0.;
  float d=1e3;
+ if(uMode>1.5){
+  for(int i=0;i<11;i++){d=smin(d,sdRC(p,uTail[i].xyz,uTail[i+1].xyz,uTail[i].w,uTail[i+1].w),.12);}
+  d=smin(d,sdE(p-uTail[11].xyz,vec3(1.5,1.1,1.1)*uTail[11].w*1.7),.1);
+  float sd=1e3;
+  for(int i=0;i<11;i++){vec3 a=uTail[i].xyz,b=uTail[i+1].xyz;vec3 mid=(a+b)*.5;float r=(uTail[i].w+uTail[i+1].w)*.5;
+   vec3 dir=normalize(vec3(0.,1.,0.)+normalize(b-a)*.35);sd=min(sd,shard(p,mid+vec3(0.,r*.72,0.),dir,r*(.75+.25*fract(sin(float(i)*7.3)*91.)),r*.26));}
+  if(sd<d){d=sd;m=1.;}
+  if(d<.4){float n=fbm(p*5.);float r2=1.-abs(vnoise(p*9.)*2.-1.);d+=(.5-n)*.09+(.5-vnoise(p*2.2))*.08+pow(r2,6.)*.03+(.5-vnoise(p*21.))*.012;}
+  return d;}
  if(uMode>.5){d=tailFront(p);if(d<.15){float n=fbm(p*7.);d+=(.5-n)*.05+(.5-vnoise(p*3.2))*.05;}return d;}
  if(length(p-vec3(.0,1.6,0.))<2.6){
   d=body(p);
@@ -137,6 +146,8 @@ export interface Kaiju3D {
   /** 局部座標 → 畫面座標（CSS px），回傳 s = 透視放大倍率 */
   project(x: number, y: number, z: number): { x: number; y: number; s: number }
   eye(): { x: number; y: number; s: number }
+  /** 特寫：只畫尾巴（世界座標，鏡頭在 (0, 0.75, 0) 往 -z 看），fov 約 60° */
+  renderTail(w: number, h: number, tail: Float32Array, fire: number, res?: number): void
 }
 
 const D = 9, CAMY = 0.75, KH = 3.3
@@ -165,6 +176,18 @@ export function createKaiju3D(): Kaiju3D | null {
     canvas,
     project,
     eye: () => { const hx = -0.5, hy = 2.95, ex = -0.335 * 1.15, ey = 0.075 * 1.15, c = Math.cos(headA), s = Math.sin(headA); return project(hx + ex * c - ey * s, hy + ex * s + ey * c, 0.18) },
+    renderTail(w, h, tail, fire, res = 0.5) {
+      const rw = Math.max(64, Math.round(w * res)), rh = Math.max(64, Math.round(h * res))
+      if (canvas.width !== rw || canvas.height !== rh) { canvas.width = rw; canvas.height = rh }
+      const ff = w * 0.87
+      gl.viewport(0, 0, rw, rh)
+      gl.uniform2f(u.res, rw, rh); gl.uniform2f(u.cen, (w / 2) * res, (h / 2) * res); gl.uniform1f(u.f, ff * res)
+      gl.uniform3f(u.cam, 0, CAMY, 0); gl.uniform3f(u.org, 0, 0, 0)
+      gl.uniform1f(u.jaw, 0); gl.uniform1f(u.head, 0); gl.uniform1f(u.br, 0); gl.uniform1f(u.fire, fire)
+      gl.uniform4fv(u.tail, tail); gl.uniform1f(u.mode, 2)
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+    },
     render(w, h, kx, kb, heightPx, pose, tail, res = 0.5, frontOnly = false) {
       const rw = Math.max(64, Math.round(w * res)), rh = Math.max(64, Math.round(h * res))
       if (canvas.width !== rw || canvas.height !== rh) { canvas.width = rw; canvas.height = rh }
