@@ -56,7 +56,7 @@
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .chk { width: 36px; text-align: center; input { width: 18px; height: 18px; } }
   a { color: var(--text); } .mono { font-family: ui-monospace, monospace; }
-  @media (max-width: 640px) { font-size: 13px; th, td { padding: 8px; } } }
+  @media (max-width: 640px) { font-size: 13px; min-width: 680px; th, td { padding: 8px; } } }
 .a-sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .a-prod { display: flex; align-items: center; gap: 10px; min-width: 220px; span { min-width: 0; } b { display: block; } small { color: var(--muted); font-size: 12px; } }
 .a-acts { white-space: nowrap; display: flex; gap: 6px; }
