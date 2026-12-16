@@ -15,6 +15,7 @@ import { errorHandler, notFoundHandler } from './middleware/error'
 import { apiLimiter } from './middleware/rateLimit'
 import { loadSandbox, requireSandbox } from './middleware/sandbox'
 import { authRouter } from './routes/auth'
+import { siteRouter } from './routes/site'
 import { shopRouter } from './routes/shop'
 import { kujiPublicRouter, memberRouter } from './routes/member'
 import { adminRouter } from './routes/admin'
@@ -87,6 +88,7 @@ export function createApp() {
   sbx.use(shopRouter)
   sbx.use(kujiPublicRouter)
   sbx.use(memberRouter)
+  sbx.use(siteRouter)
   sbx.use('/admin', adminRouter)
   api.use(sbx)
   app.use('/api', api, notFoundHandler)

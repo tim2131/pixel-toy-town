@@ -3,20 +3,30 @@ import express, { Router, type Request } from 'express'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import {
-  couponSchema, HALL_INFO, HALLS, KUJI_TIERS, kujiBoxStatusSchema, kujiRestockSchema, ORDER_STATUS, orderStatusSchema, productSchema, stockSchema, tierLabel,
-  userStatusSchema, type Art, type Hall, type OrderStatus,
+  couponSchema, HALL_INFO, HALLS, PRODUCT_TYPES, TYPE_KEYS, TYPE_SPECS, KUJI_TIERS, kujiBoxStatusSchema, kujiRestockSchema, ORDER_STATUS, orderStatusSchema, productSchema, stockSchema, tierLabel,
+  userStatusSchema, newsSchema, reviewStatusSchema, replySchema, type Art, type Hall, type OrderStatus,
 } from '@ptt/shared'
-import { exec, json, pool, q, tx, type Row } from '../db/pool'
+import { exec, json, pool, q, tx, type Db, type Row } from '../db/pool'
 import { badRequest, conflict, HttpError, notFound } from '../lib/errors'
 import { requireRole } from '../middleware/auth'
 import { body } from '../middleware/validate'
 import { log } from './auth'
-import { CARD_COLS, iso, like, PRICE_SQL, saleActive, toCard, toDetail } from '../services/shop'
+import { CARD_COLS, iso, like, optionsFor, PRICE_SQL, restock, saleActive, toCard, toDetail } from '../services/shop'
 import { boxSummaries, loadBox } from '../services/kuji'
+import { toNews } from './site'
 
 export const adminRouter = Router()
 adminRouter.use(requireRole('admin'))
 const sbxOf = (req: Request) => req.sandbox!.id
+
+/** 補貨：通知所有登記到貨的會員（寫入站內通知），回傳通知人數 */
+async function notifyRestock(conn: Db, sbx: string, productId: number, name: string) {
+  const rows = await q(conn, 'SELECT user_id FROM restock_alerts WHERE sandbox_id = ? AND product_id = ? AND notified_at IS NULL', [sbx, productId])
+  if (!rows.length) return 0
+  await exec(conn, 'INSERT INTO notifications (sandbox_id, user_id, kind, text, link) VALUES ?', [rows.map((r) => [sbx, r.user_id, 'restock', `你登記的「${name}」補貨了！`, `/p/${productId}`])])
+  await exec(conn, 'UPDATE restock_alerts SET notified_at = ? WHERE sandbox_id = ? AND product_id = ? AND notified_at IS NULL', [new Date(), sbx, productId])
+  return rows.length
+}
 const intParam = (v: unknown) => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw notFound(); return n }
 const money = (n: number) => n.toLocaleString('zh-TW')
 const PAID = "('paid','shipped','delivered')"
@@ -64,6 +74,7 @@ adminRouter.get('/products', async (req, res) => {
   const where = ['p.sandbox_id = ?']; const args: unknown[] = [sbxOf(req)]
   const hall = str(req.query.hall, 8); if ((HALLS as readonly string[]).includes(hall)) { where.push('p.hall = ?'); args.push(hall) }
   const status = str(req.query.status, 8); if (['active', 'hidden'].includes(status)) { where.push('p.status = ?'); args.push(status) }
+  const type = str(req.query.type, 10); if ((TYPE_KEYS as readonly string[]).includes(type)) { where.push('p.type = ?'); args.push(type) }
   const kw = str(req.query.q); if (kw) { where.push('(p.name LIKE ? OR p.sku LIKE ? OR p.series LIKE ?)'); args.push(like(kw), like(kw), like(kw)) }
   const flag = str(req.query.flag, 10)
   if (flag === 'sale') where.push('p.sale_price IS NOT NULL AND (p.sale_ends_at IS NULL OR p.sale_ends_at > UTC_TIMESTAMP())')
@@ -85,7 +96,7 @@ adminRouter.get('/products/:id', async (req, res) => {
   const [r] = await q(pool, 'SELECT * FROM products WHERE sandbox_id = ? AND id = ?', [sbxOf(req), intParam(req.params.id)])
   if (!r) throw notFound('找不到這個商品')
   // 後台編輯要看到原始的特價設定（即使已過期）
-  res.json({ product: { ...toDetail(r), rawSalePrice: r.sale_price === null ? null : Number(r.sale_price), rawSaleEndsAt: iso(r.sale_ends_at), imageId: r.image_id ?? null } })
+  res.json({ product: { ...toDetail(r), options: await optionsFor(pool, Number(r.id)), rawSalePrice: r.sale_price === null ? null : Number(r.sale_price), rawSaleEndsAt: iso(r.sale_ends_at), imageId: r.image_id ?? null } })
 })
 
 /** 特價截止時間：表單送的是台灣時間 YYYY-MM-DDTHH:mm */
@@ -102,20 +113,52 @@ function productValues(d: z.infer<typeof productSchema>) {
   const sale = d.salePrice === '' ? null : d.salePrice
   const ends = sale === null ? null : twToUtc(d.saleEndsAt)
   if (ends && ends.getTime() <= Date.now()) throw badRequest('特價截止時間要在現在之後', { saleEndsAt: '特價截止時間要在現在之後' })
-  return { sale, ends }
+  // 規格只保留這個類型定義的欄位，型別也依欄位定義轉好
+  const specs: Record<string, string | number | boolean> = {}
+  for (const f of TYPE_SPECS[d.type]) {
+    const v = d.specs[f.key]
+    if (v === undefined || v === '') continue
+    if (f.kind === 'number') { const n = Number(v); if (Number.isFinite(n) && n >= 0 && n <= 99999) specs[f.key] = n }
+    else if (f.kind === 'bool') specs[f.key] = v === true || v === 'true'
+    else if (f.kind === 'select') { if (f.options?.includes(String(v))) specs[f.key] = String(v) }
+    else specs[f.key] = String(v).slice(0, 40)
+  }
+  const stock = d.options.length ? d.options.reduce((s, o) => s + o.stock, 0) : d.stock
+  return { sale, ends, specs, stock, release: d.releaseAt || null }
+}
+
+/** 同步購買選項：有 id 的更新、沒 id 的新增、表單裡拿掉的刪除（已下單的訂單明細保留選項名稱） */
+async function saveOptions(conn: Db, sbx: string, productId: number, options: z.infer<typeof productSchema>['options']) {
+  const old = await q(conn, 'SELECT id FROM product_options WHERE product_id = ?', [productId])
+  const keep = new Set(options.filter((o) => o.id).map((o) => o.id))
+  const gone = old.map((o) => Number(o.id)).filter((id) => !keep.has(id))
+  if (gone.length) {
+    await exec(conn, 'DELETE FROM cart_items WHERE product_id = ? AND option_id IN (?)', [productId, gone])
+    await exec(conn, 'DELETE FROM product_options WHERE id IN (?)', [gone])
+  }
+  for (const [i, o] of options.entries()) {
+    if (o.id && old.some((x) => Number(x.id) === o.id)) await exec(conn, 'UPDATE product_options SET label = ?, price_delta = ?, stock = ?, sort = ? WHERE id = ? AND product_id = ?', [o.label, o.priceDelta, o.stock, i, o.id, productId])
+    else await exec(conn, 'INSERT INTO product_options (sandbox_id, product_id, label, price_delta, stock, sort) VALUES (?, ?, ?, ?, ?, ?)', [sbx, productId, o.label, o.priceDelta, o.stock, i])
+  }
+  // 從「有選項」改成「沒選項」：購物車裡帶選項的項目失效
+  if (!options.length) await exec(conn, 'DELETE FROM cart_items WHERE product_id = ? AND option_id <> 0', [productId])
 }
 
 adminRouter.post('/products', async (req, res) => {
   const d = body(req, productSchema)
-  const { sale, ends } = productValues(d)
+  const { sale, ends, specs, stock, release } = productValues(d)
   const imageId = await checkImage(req, d.imageId)
   const [{ n }] = await q<{ n: number }>(pool, 'SELECT COUNT(*) AS n FROM products WHERE sandbox_id = ? AND hall = ?', [sbxOf(req), d.hall])
   let sku = `${d.hall.slice(0, 2).toUpperCase()}-${String(201 + Number(n)).padStart(3, '0')}`
   while ((await q(pool, 'SELECT 1 FROM products WHERE sandbox_id = ? AND sku = ?', [sbxOf(req), sku])).length) sku = sku.replace(/\d+$/, (x) => String(Number(x) + 1).padStart(3, '0'))
-  const r = await exec(pool, 'INSERT INTO products (sandbox_id, sku, hall, name, series, price, sale_price, sale_ends_at, featured, stock, badge, age, size, material, summary, description, stats, art, image_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-    sbxOf(req), sku, d.hall, d.name, d.series, d.price, sale, ends, d.featured ? 1 : 0, d.stock, d.badge, d.age, d.size, d.material, d.summary, d.description, JSON.stringify(d.stats), JSON.stringify(d.art), imageId, d.status,
-  ])
-  await log(req, '新增商品', d.name, `${HALL_INFO[d.hall].name}・${d.status === 'active' ? '上架' : '未上架'}${sale ? `・特價 ${money(sale)}` : ''}`)
+  const r = await tx(async (conn) => {
+    const r = await exec(conn, 'INSERT INTO products (sandbox_id, sku, hall, type, name, series, price, sale_price, sale_ends_at, featured, stock, badge, age, size, material, summary, description, stats, specs, art, image_id, status, release_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+      sbxOf(req), sku, d.hall, d.type, d.name, d.series, d.price, sale, ends, d.featured ? 1 : 0, stock, d.badge, d.age, d.size, d.material, d.summary, d.description, JSON.stringify(d.stats), JSON.stringify(specs), JSON.stringify(d.art), imageId, d.status, release,
+    ])
+    await saveOptions(conn, sbxOf(req), r.insertId, d.options)
+    return r
+  })
+  await log(req, '新增商品', d.name, `${HALL_INFO[d.hall].name}・${PRODUCT_TYPES[d.type]}・${d.status === 'active' ? '上架' : '未上架'}${d.options.length ? `・${d.options.length} 個選項` : ''}${sale ? `・特價 ${money(sale)}` : ''}`)
   res.status(201).json({ id: r.insertId, sku })
 })
 
@@ -124,32 +167,50 @@ adminRouter.put('/products/:id', async (req, res) => {
   const d = body(req, productSchema)
   const [old] = await q(pool, 'SELECT * FROM products WHERE sandbox_id = ? AND id = ?', [sbxOf(req), id])
   if (!old) throw notFound('找不到這個商品')
-  const { sale, ends } = productValues(d)
+  const { sale, ends, specs, stock, release } = productValues(d)
   const imageId = await checkImage(req, d.imageId)
-  await exec(pool, 'UPDATE products SET hall = ?, name = ?, series = ?, price = ?, sale_price = ?, sale_ends_at = ?, featured = ?, stock = ?, badge = ?, age = ?, size = ?, material = ?, summary = ?, description = ?, stats = ?, art = ?, image_id = ?, status = ? WHERE id = ?', [
-    d.hall, d.name, d.series, d.price, sale, ends, d.featured ? 1 : 0, d.stock, d.badge, d.age, d.size, d.material, d.summary, d.description, JSON.stringify(d.stats), JSON.stringify(d.art), imageId, d.status, id,
-  ])
+  const notified = await tx(async (conn) => {
+    await exec(conn, 'UPDATE products SET hall = ?, type = ?, name = ?, series = ?, price = ?, sale_price = ?, sale_ends_at = ?, featured = ?, stock = ?, badge = ?, age = ?, size = ?, material = ?, summary = ?, description = ?, stats = ?, specs = ?, art = ?, image_id = ?, status = ?, release_at = ? WHERE id = ?', [
+      d.hall, d.type, d.name, d.series, d.price, sale, ends, d.featured ? 1 : 0, stock, d.badge, d.age, d.size, d.material, d.summary, d.description, JSON.stringify(d.stats), JSON.stringify(specs), JSON.stringify(d.art), imageId, d.status, release, id,
+    ])
+    await saveOptions(conn, sbxOf(req), id, d.options)
+    return Number(old.stock) <= 0 && stock > 0 && d.status === 'active' ? notifyRestock(conn, sbxOf(req), id, d.name) : 0
+  })
   const changes: string[] = []
   if (Number(old.price) !== d.price) changes.push(`原價 ${money(Number(old.price))} → ${money(d.price)}`)
   const oldSale = saleActive(old) ? Number(old.sale_price) : null
   if (oldSale !== sale) changes.push(sale ? `特價 ${money(sale)}` : '取消特價')
   if (!!Number(old.featured) !== d.featured) changes.push(d.featured ? '設為主打' : '取消主打')
   if (old.status !== d.status) changes.push(d.status === 'active' ? '上架' : '下架')
-  if (Number(old.stock) !== d.stock) changes.push(`庫存 ${old.stock} → ${d.stock}`)
+  if (Number(old.stock) !== stock) changes.push(`庫存 ${old.stock} → ${stock}`)
+  if (old.type !== d.type) changes.push(`類型改為${PRODUCT_TYPES[d.type]}`)
+  if (notified) changes.push(`通知 ${notified} 位登記到貨的會員`)
   await log(req, sale && oldSale !== sale ? '設定特價' : '修改商品', d.name, changes.join('、') || '更新內容')
-  res.json({ ok: true })
+  res.json({ ok: true, notified })
 })
 
 adminRouter.patch('/products/:id/stock', async (req, res) => {
   const id = intParam(req.params.id)
-  const { delta } = body(req, stockSchema)
-  const [p] = await q(pool, 'SELECT name, stock FROM products WHERE sandbox_id = ? AND id = ?', [sbxOf(req), id])
-  if (!p) throw notFound('找不到這個商品')
-  const next = Number(p.stock) + delta
-  if (next < 0) throw badRequest(`庫存只有 ${p.stock} 件，不能扣到負數`)
-  await exec(pool, 'UPDATE products SET stock = ? WHERE id = ?', [next, id])
-  await log(req, '調整庫存', p.name as string, `${delta > 0 ? '+' : ''}${delta}（${p.stock} → ${next}）`)
-  res.json({ stock: next })
+  const { delta, optionId } = body(req, stockSchema.extend({ optionId: z.coerce.number().int().min(0).default(0) }))
+  const out = await tx(async (conn) => {
+    const [p] = await q(conn, "SELECT name, stock, status, EXISTS (SELECT 1 FROM product_options o WHERE o.product_id = products.id) AS has_options FROM products WHERE sandbox_id = ? AND id = ? FOR UPDATE", [sbxOf(req), id])
+    if (!p) throw notFound('找不到這個商品')
+    let label = ''
+    if (Number(p.has_options)) {
+      if (!optionId) throw badRequest('這個商品有購買選項，請選擇要調整哪一個選項的庫存')
+      const [o] = await q(conn, 'SELECT label, stock FROM product_options WHERE id = ? AND product_id = ? FOR UPDATE', [optionId, id])
+      if (!o) throw notFound('找不到這個選項')
+      if (Number(o.stock) + delta < 0) throw badRequest(`「${o.label}」庫存只有 ${o.stock} 件，不能扣到負數`)
+      await exec(conn, 'UPDATE product_options SET stock = stock + ? WHERE id = ?', [delta, optionId])
+      label = `「${o.label}」`
+    } else if (Number(p.stock) + delta < 0) throw badRequest(`庫存只有 ${p.stock} 件，不能扣到負數`)
+    const next = Number(p.stock) + delta
+    await exec(conn, 'UPDATE products SET stock = ? WHERE id = ?', [next, id])
+    const notified = Number(p.stock) <= 0 && next > 0 && p.status === 'active' ? await notifyRestock(conn, sbxOf(req), id, p.name as string) : 0
+    return { name: p.name as string, before: Number(p.stock), next, label, notified }
+  })
+  await log(req, '調整庫存', out.name + out.label, `${delta > 0 ? '+' : ''}${delta}（${out.before} → ${out.next}）${out.notified ? `・通知 ${out.notified} 位會員` : ''}`)
+  res.json({ stock: out.next, notified: out.notified })
 })
 
 /** 快速切換：上下架、主打 */
@@ -246,8 +307,7 @@ adminRouter.patch('/orders/:no/status', async (req, res) => {
       await exec(conn, "UPDATE orders SET status = 'delivered', delivered_at = ? WHERE id = ?", [now, o.id])
     } else {
       if (o.kind === 'shop') {
-        const items = await q(conn, 'SELECT product_id, qty FROM order_items WHERE order_id = ?', [o.id])
-        for (const it of items) if (it.product_id) await exec(conn, "UPDATE products SET stock = CASE WHEN badge = 'preorder' THEN stock ELSE stock + ? END, sold = GREATEST(0, sold - ?) WHERE id = ?", [it.qty, it.qty, it.product_id])
+        await restock(conn, o.id)
         if (o.coupon_code) await exec(conn, 'UPDATE coupons SET used = GREATEST(0, used - 1) WHERE sandbox_id = ? AND code = ?', [sbxOf(req), o.coupon_code])
       }
       if (o.kind === 'ship') await exec(conn, "UPDATE kuji_draws SET status = 'kept', ship_order_id = NULL WHERE ship_order_id = ?", [o.id])
@@ -401,3 +461,73 @@ adminRouter.get('/logs', async (req, res) => {
 })
 
 export type { Hall }
+
+/* ------------------------------------------------------------ 最新消息 */
+adminRouter.get('/news', async (req, res) => {
+  const rows = await q(pool, 'SELECT * FROM news WHERE sandbox_id = ? ORDER BY publish_at DESC, id DESC LIMIT 200', [sbxOf(req)])
+  res.json({ data: rows.map((r) => ({ ...toNews(r, true), status: r.status as string, live: r.status === 'published' && new Date(String(r.publish_at).replace(' ', 'T') + 'Z').getTime() <= Date.now() })) })
+})
+const saveNews = async (req: Request, id: number | null) => {
+  const d = body(req, newsSchema)
+  const at = twToUtc(d.publishAt)!
+  const vals = [d.category, d.title, d.summary || d.body.slice(0, 80), d.body, d.hall, d.link, d.pinned ? 1 : 0, d.status, at]
+  if (id) {
+    const r = await exec(pool, 'UPDATE news SET category = ?, title = ?, summary = ?, body = ?, hall = ?, link = ?, pinned = ?, status = ?, publish_at = ? WHERE sandbox_id = ? AND id = ?', [...vals, sbxOf(req), id])
+    if (!r.affectedRows) throw notFound('找不到這則消息')
+  } else id = (await exec(pool, 'INSERT INTO news (sandbox_id, category, title, summary, body, hall, link, pinned, status, publish_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [sbxOf(req), ...vals])).insertId
+  await log(req, id && req.method === 'PUT' ? '修改消息' : '發布消息', d.title, d.status === 'draft' ? '草稿' : at.getTime() > Date.now() ? `排程 ${d.publishAt.replace('T', ' ')}` : '已發布')
+  return id
+}
+adminRouter.post('/news', async (req, res) => { res.status(201).json({ id: await saveNews(req, null) }) })
+adminRouter.put('/news/:id', async (req, res) => { await saveNews(req, intParam(req.params.id)); res.json({ ok: true }) })
+adminRouter.delete('/news/:id', async (req, res) => {
+  const [n] = await q(pool, 'SELECT title FROM news WHERE sandbox_id = ? AND id = ?', [sbxOf(req), intParam(req.params.id)])
+  if (!n) throw notFound('找不到這則消息')
+  await exec(pool, 'DELETE FROM news WHERE sandbox_id = ? AND id = ?', [sbxOf(req), intParam(req.params.id)])
+  await log(req, '刪除消息', n.title as string, '')
+  res.json({ ok: true })
+})
+
+/* ------------------------------------------------------------ 評價審核 */
+adminRouter.get('/reviews', async (req, res) => {
+  const { page, per, offset } = pageOf(req)
+  const status = ['visible', 'hidden'].includes(String(req.query.status)) ? String(req.query.status) : ''
+  const w = `r.sandbox_id = ?${status ? ' AND r.status = ?' : ''}`
+  const args = status ? [sbxOf(req), status] : [sbxOf(req)]
+  const [{ n }] = await q<{ n: number }>(pool, `SELECT COUNT(*) AS n FROM reviews r WHERE ${w}`, args)
+  const rows = await q(pool, `SELECT r.*, u.name AS user_name, u.email, p.name AS product_name, p.hall FROM reviews r JOIN users u ON u.id = r.user_id JOIN products p ON p.id = r.product_id WHERE ${w} ORDER BY r.created_at DESC LIMIT ? OFFSET ?`, [...args, per, offset])
+  res.json({
+    data: rows.map((r) => ({ id: Number(r.id), productId: Number(r.product_id), product: r.product_name, hall: r.hall, user: r.user_name, email: r.email, rating: Number(r.rating), body: r.body, status: r.status, createdAt: iso(r.created_at) })),
+    total: Number(n), page, pages: Math.max(1, Math.ceil(Number(n) / per)), per,
+  })
+})
+adminRouter.patch('/reviews/:id', async (req, res) => {
+  const { status } = body(req, reviewStatusSchema)
+  const [r] = await q(pool, 'SELECT r.id, p.name FROM reviews r JOIN products p ON p.id = r.product_id WHERE r.sandbox_id = ? AND r.id = ?', [sbxOf(req), intParam(req.params.id)])
+  if (!r) throw notFound('找不到這則評價')
+  await exec(pool, 'UPDATE reviews SET status = ? WHERE id = ?', [status, r.id])
+  await log(req, status === 'hidden' ? '隱藏評價' : '恢復評價', r.name as string, '')
+  res.json({ ok: true })
+})
+
+/* ------------------------------------------------------------ 客服信箱 */
+adminRouter.get('/messages', async (req, res) => {
+  const status = ['new', 'done'].includes(String(req.query.status)) ? String(req.query.status) : ''
+  const rows = await q(pool, `SELECT * FROM messages WHERE sandbox_id = ?${status ? ' AND status = ?' : ''} ORDER BY status = 'new' DESC, created_at DESC LIMIT 200`, status ? [sbxOf(req), status] : [sbxOf(req)])
+  const [c] = await q(pool, "SELECT SUM(status = 'new') AS fresh, COUNT(*) AS total FROM messages WHERE sandbox_id = ?", [sbxOf(req)])
+  res.json({
+    data: rows.map((r) => ({ id: Number(r.id), name: r.name, email: r.email, topic: r.topic, orderNo: r.order_no, body: r.body, status: r.status, reply: r.reply, repliedAt: iso(r.replied_at), createdAt: iso(r.created_at), member: !!r.user_id })),
+    counts: { new: Number(c?.fresh ?? 0), total: Number(c?.total ?? 0) },
+  })
+})
+adminRouter.patch('/messages/:id', async (req, res) => {
+  const d = body(req, replySchema)
+  const [m] = await q(pool, 'SELECT * FROM messages WHERE sandbox_id = ? AND id = ?', [sbxOf(req), intParam(req.params.id)])
+  if (!m) throw notFound('找不到這封留言')
+  const changed = d.reply !== m.reply
+  await exec(pool, 'UPDATE messages SET reply = ?, status = ?, replied_at = IF(?, ?, replied_at) WHERE id = ?', [d.reply, d.status, changed ? 1 : 0, new Date(), m.id])
+  // 會員留言：回覆時送一則站內通知
+  if (changed && m.user_id) await exec(pool, 'INSERT INTO notifications (sandbox_id, user_id, kind, text, link) VALUES (?, ?, ?, ?, ?)', [sbxOf(req), m.user_id, 'reply', '客服回覆了你的留言', '/my/messages'])
+  await log(req, '回覆客服留言', String(m.name), d.status === 'done' ? '標記已處理' : '待處理')
+  res.json({ ok: true })
+})

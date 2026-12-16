@@ -1,6 +1,6 @@
 // 商品、價格、購物車與優惠碼的共用邏輯：價格一律由伺服器計算（特價是否有效、運費、折扣）
-import { FREE_SHIPPING, MAX_QTY, shippingFee, type Art, type Badge, type Hall, type ProductCard, type ProductDetail, type ShipMethod } from '@ptt/shared'
-import { json, pool, q, type Db, type Row } from '../db/pool'
+import { FREE_SHIPPING, MAX_QTY, shippingFee, type Art, type Badge, type Hall, type ProductCard, type ProductDetail, type ProductType, type ShipMethod } from '@ptt/shared'
+import { exec, json, pool, q, type Db, type Row } from '../db/pool'
 import { HttpError } from '../lib/errors'
 
 export const iso = (v: unknown) => (v ? new Date(String(v).replace(' ', 'T') + 'Z').toISOString() : null)
@@ -19,31 +19,49 @@ export const toCard = (r: Row): ProductCard => ({
   price: Number(r.price), salePrice: saleActive(r) ? Number(r.sale_price) : null, saleEndsAt: saleActive(r) ? iso(r.sale_ends_at) : null,
   featured: !!Number(r.featured), stock: Number(r.stock), sold: Number(r.sold), badge: (r.badge as Badge) || '', summary: r.summary as string,
   art: json<Art>(r.art, { kind: 'capsule', seed: Number(r.id) }), image: imgUrl(r.image_id),
+  type: (r.type as ProductType) || 'figure', releaseAt: r.release_at ? String(r.release_at).slice(0, 10) : null,
+  rating: r.rating ? Number(r.rating) : 0, reviews: Number(r.review_count ?? 0), hasOptions: !!Number(r.has_options ?? 0),
 })
 export const toDetail = (r: Row): ProductDetail => ({
   ...toCard(r), age: r.age as string, size: r.size as string, material: r.material as string, description: r.description as string,
   stats: json<Record<string, string | number>>(r.stats, {}), status: r.status as string,
+  specs: json<Record<string, string | number | boolean>>(r.specs, {}), options: [],
 })
 
-export const CARD_COLS = 'p.id, p.sku, p.hall, p.name, p.series, p.price, p.sale_price, p.sale_ends_at, p.featured, p.stock, p.sold, p.badge, p.summary, p.art, p.image_id'
+export const CARD_COLS = `p.id, p.sku, p.hall, p.type, p.name, p.series, p.price, p.sale_price, p.sale_ends_at, p.featured, p.stock, p.sold, p.badge, p.summary, p.art, p.image_id, p.release_at,
+  (SELECT ROUND(AVG(rv.rating), 1) FROM reviews rv WHERE rv.product_id = p.id AND rv.status = 'visible') AS rating,
+  (SELECT COUNT(*) FROM reviews rv WHERE rv.product_id = p.id AND rv.status = 'visible') AS review_count,
+  EXISTS (SELECT 1 FROM product_options po WHERE po.product_id = p.id) AS has_options`
 
 export async function cartCount(sbx: string, userId: number) {
   const [r] = await q(pool, 'SELECT COALESCE(SUM(c.qty), 0) AS n FROM cart_items c JOIN products p ON p.id = c.product_id WHERE c.sandbox_id = ? AND c.user_id = ? AND p.status = \'active\'', [sbx, userId])
   return Number(r?.n ?? 0)
 }
 
-export interface Line { product: ProductCard; qty: number; unit: number; amount: number; problem: string | null }
+export interface Line { product: ProductCard; option: { id: number; label: string; priceDelta: number } | null; qty: number; unit: number; amount: number; problem: string | null }
 
-/** 購物車明細：同時檢查下架、缺貨、數量超過庫存 */
+/** 購物車明細：同時檢查下架、缺貨、數量超過庫存；有購買選項時以選項的加價與庫存為準 */
 export async function cartLines(db: Db, sbx: string, userId: number, lock = false): Promise<Line[]> {
-  const rows = await q(db, `SELECT ${CARD_COLS}, p.status, c.qty FROM cart_items c JOIN products p ON p.id = c.product_id WHERE c.sandbox_id = ? AND c.user_id = ? ORDER BY c.added_at, p.id${lock ? ' FOR UPDATE' : ''}`, [sbx, userId])
+  const rows = await q(db, `SELECT ${CARD_COLS}, p.status, c.qty, c.option_id, o.label AS opt_label, o.price_delta AS opt_delta, o.stock AS opt_stock
+    FROM cart_items c JOIN products p ON p.id = c.product_id LEFT JOIN product_options o ON o.id = c.option_id AND o.product_id = c.product_id
+    WHERE c.sandbox_id = ? AND c.user_id = ? ORDER BY c.added_at, p.id, c.option_id${lock ? ' FOR UPDATE' : ''}`, [sbx, userId])
   return rows.map((r) => {
     const qty = Number(r.qty)
-    const unit = unitPrice(r)
-    const stock = Number(r.stock)
-    const problem = r.status !== 'active' ? '商品已下架' : r.badge === 'preorder' ? null : stock <= 0 ? '已售完' : qty > stock ? `庫存只剩 ${stock} 件` : null
-    return { product: toCard(r), qty, unit, amount: unit * qty, problem }
+    const hasOpt = Number(r.option_id) > 0
+    const optGone = hasOpt && r.opt_label === null
+    const card = toCard(r)
+    const unit = unitPrice(r) + (hasOpt && !optGone ? Number(r.opt_delta) : 0)
+    const stock = hasOpt ? Number(r.opt_stock ?? 0) : Number(r.stock)
+    const needOpt = !hasOpt && card.hasOptions
+    const problem = r.status !== 'active' ? '商品已下架' : optGone ? '這個選項已經停售' : needOpt ? '請重新選擇規格' : r.badge === 'preorder' ? null : stock <= 0 ? '已售完' : qty > stock ? `庫存只剩 ${stock} 件` : null
+    return { product: card, option: hasOpt && !optGone ? { id: Number(r.option_id), label: String(r.opt_label), priceDelta: Number(r.opt_delta) } : null, qty, unit, amount: unit * qty, problem }
   })
+}
+
+/** 商品的購買選項 */
+export async function optionsFor(db: Db, productId: number) {
+  return (await q(db, 'SELECT id, label, price_delta, stock FROM product_options WHERE product_id = ? ORDER BY sort, id', [productId]))
+    .map((o) => ({ id: Number(o.id), label: String(o.label), priceDelta: Number(o.price_delta), stock: Number(o.stock) }))
 }
 
 export interface CouponResult { code: string; discount: number; label: string }
@@ -67,3 +85,13 @@ export function totals(lines: Line[], method: ShipMethod, discount = 0) {
 }
 
 export const clampQty = (n: number) => Math.max(0, Math.min(MAX_QTY, Math.floor(n)))
+
+/** 取消訂單時把庫存加回去（含購買選項；預購商品不動庫存） */
+export async function restock(db: Db, orderId: number) {
+  const items = await q(db, 'SELECT i.product_id, i.option_id, i.qty, p.badge FROM order_items i LEFT JOIN products p ON p.id = i.product_id WHERE i.order_id = ?', [orderId])
+  for (const it of items) {
+    if (!it.product_id) continue
+    await exec(db, "UPDATE products SET stock = CASE WHEN badge = 'preorder' THEN stock ELSE stock + ? END, sold = GREATEST(0, sold - ?) WHERE id = ?", [it.qty, it.qty, it.product_id])
+    if (it.option_id) await exec(db, 'UPDATE product_options SET stock = IF(? = \'preorder\', stock, stock + ?), sold = GREATEST(0, sold - ?) WHERE id = ?', [it.badge, it.qty, it.qty, it.option_id])
+  }
+}

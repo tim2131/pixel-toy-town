@@ -57,6 +57,24 @@ const KAIJU: Draw[] = [
 ]
 const kaiju: Draw = (g, p, r, seed) => KAIJU[seed % KAIJU.length](g, p, r, seed)
 
+// 荒頸獸 RUDO（本店原創看板怪獸）：前傾雙足、粗脖子岩刺項圈、長吻、背部骨瘤、尾端骨錘、裂縫透出熔岩光
+const rudo: Draw = (g, [a, b, c]) => {
+  const dk = shade(a, -0.3), lt = shade(a, 0.22)
+  g.tri(2, 25, 14, 16, 14, 23, a); g.tri(2, 25, 8, 21, 6, 26, dk)                 // 尾巴
+  g.circle(3, 25, 3, dk); g.set(1, 22, lt); g.set(0, 25, lt); g.set(3, 28, lt)     // 尾端骨錘
+  g.ellipse(14, 22, 4, 4, a); g.rect(13, 24, 4, 5, dk); g.rect(12, 28, 7, 2, a)   // 後腳
+  g.ellipse(17, 17, 7, 5, a); g.ellipse(21, 15, 4, 4, a)                           // 前傾身體
+  g.ellipse(20, 22, 3, 3, dk); g.rect(19, 24, 3, 5, a); g.rect(19, 28, 6, 2, dk)  // 前腳
+  g.ellipse(24, 11, 4, 4, a)                                                        // 粗脖子
+  g.rect(24, 7, 7, 4, a); g.tri(23, 7, 31, 7, 26, 5, lt); g.rect(26, 11, 5, 2, dk) // 長吻與下顎
+  g.rect(27, 11, 4, 1, b)                                                           // 喉嚨熔岩光
+  g.set(27, 8, c); g.set(28, 8, c)                                                  // 眼睛
+  g.tri(20, 11, 19, 6, 23, 9, dk); g.tri(22, 9, 23, 4, 25, 8, dk); g.tri(18, 14, 15, 10, 20, 12, dk) // 岩刺項圈
+  g.circle(10, 17, 1, lt); g.circle(13, 14, 1.2, lt); g.circle(16, 12, 1.2, lt)   // 背部骨瘤
+  g.line(13, 18, 17, 16, b); g.line(17, 16, 19, 19, b); g.set(20, 13, b)           // 熔岩裂縫
+  g.line(22, 16, 25, 19, dk); g.set(26, 19, lt)                                     // 短手
+}
+
 const beetle: Draw = (g, [a, b, c], r) => {
   for (let i = 0; i < 3; i++) { g.line(9, 15 + i * 4, 3, 13 + i * 6, INK); g.line(23, 15 + i * 4, 29, 13 + i * 6, INK) }
   g.ellipse(16, 18, 9, 9, a); g.ellipse(16, 17, 7, 7, shade(a, 0.2)); g.line(16, 9, 16, 27, INK)
@@ -242,7 +260,7 @@ const plate: Draw = (g, [a, b, c]) => {
 }
 
 const KINDS: Record<string, Draw> = {
-  kaiju, beetle, ruin, lamp, mech, bust, tank, drone, cannon, rack, rocket, astro, satellite, planet, ship, orrery, stars, moon,
+  kaiju, rudo, beetle, ruin, lamp, mech, bust, tank, drone, cannon, rack, rocket, astro, satellite, planet, ship, orrery, stars, moon,
   capsule, plush, food, boba, cooker, tv, charm, badge, sticker, stand, tag, card, coaster, towel, plate,
 }
 export const ART_KINDS = Object.keys(KINDS)

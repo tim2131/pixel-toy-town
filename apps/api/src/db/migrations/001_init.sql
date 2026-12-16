@@ -53,6 +53,7 @@ CREATE TABLE products (
   sandbox_id CHAR(22) NOT NULL,
   sku VARCHAR(16) NOT NULL,
   hall VARCHAR(8) NOT NULL,
+  type VARCHAR(10) NOT NULL DEFAULT 'figure',
   name VARCHAR(40) NOT NULL,
   series VARCHAR(30) NOT NULL DEFAULT '',
   price INT NOT NULL,
@@ -69,23 +70,43 @@ CREATE TABLE products (
   summary VARCHAR(80) NOT NULL DEFAULT '',
   description VARCHAR(800) NOT NULL DEFAULT '',
   stats JSON NULL,
+  specs JSON NULL,
   art JSON NULL,
   status VARCHAR(8) NOT NULL DEFAULT 'active',
+  release_at DATE NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_products_sku (sandbox_id, sku),
   KEY idx_products_hall (sandbox_id, hall, status),
   KEY idx_products_featured (sandbox_id, featured),
+  KEY idx_products_type (sandbox_id, type),
+  KEY idx_products_release (sandbox_id, release_at),
   CONSTRAINT fk_products_sandbox FOREIGN KEY (sandbox_id) REFERENCES sandboxes (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 購買選項（例如 GK：白模／代工塗裝；景品：全新／盒損；盲盒：單抽／整盒），各自有加價與庫存
+CREATE TABLE product_options (
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  sandbox_id CHAR(22) NOT NULL,
+  product_id INT NOT NULL,
+  label VARCHAR(30) NOT NULL,
+  price_delta INT NOT NULL DEFAULT 0,
+  stock INT NOT NULL DEFAULT 0,
+  sold INT NOT NULL DEFAULT 0,
+  sort INT NOT NULL DEFAULT 0,
+  KEY idx_options_product (product_id, sort),
+  CONSTRAINT fk_options_sandbox FOREIGN KEY (sandbox_id) REFERENCES sandboxes (id) ON DELETE CASCADE,
+  CONSTRAINT fk_options_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE cart_items (
   sandbox_id CHAR(22) NOT NULL,
   user_id INT NOT NULL,
   product_id INT NOT NULL,
+  option_id INT NOT NULL DEFAULT 0,
   qty INT NOT NULL,
   added_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (user_id, product_id),
+  PRIMARY KEY (user_id, product_id, option_id),
   CONSTRAINT fk_cart_sandbox FOREIGN KEY (sandbox_id) REFERENCES sandboxes (id) ON DELETE CASCADE,
   CONSTRAINT fk_cart_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_cart_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
@@ -156,6 +177,8 @@ CREATE TABLE order_items (
   sandbox_id CHAR(22) NOT NULL,
   order_id INT NOT NULL,
   product_id INT NULL,
+  option_id INT NULL,
+  option_label VARCHAR(30) NOT NULL DEFAULT '',
   hall VARCHAR(8) NOT NULL DEFAULT '',
   name VARCHAR(60) NOT NULL,
   price INT NOT NULL,

@@ -6,11 +6,11 @@ import {
   cartMergeSchema, cartSetSchema, checkoutSchema, couponCheckSchema, kujiDrawSchema, MAX_QTY, ORDER_STATUS, paySchema, PRIZE_SHIP_FEE,
   shipPrizesSchema, stampSchema, type Art, type OrderStatus,
 } from '@ptt/shared'
-import { exec, json, pool, q, tx, type Row } from '../db/pool'
+import { exec, json, pool, q, tx, type Db, type Row } from '../db/pool'
 import { badRequest, HttpError, notFound } from '../lib/errors'
 import { requireRole } from '../middleware/auth'
 import { body } from '../middleware/validate'
-import { cartCount, cartLines, checkCoupon, iso, totals } from '../services/shop'
+import { cartCount, cartLines, checkCoupon, iso, restock, totals } from '../services/shop'
 import { draw, loadBox, recentDraws } from '../services/kuji'
 import { liveOrderNo } from '../services/sandbox'
 import { addStamp, stampBook } from '../services/stamps'
@@ -39,36 +39,60 @@ memberRouter.get('/cart', member, async (req, res) => {
   res.json(await cartView(req, method, coupon))
 })
 
-/** 設定某商品的數量（0 = 移除）；add = true 時改為累加 */
+/** 商品（或選項）目前可賣的數量；有選項的商品一定要指定選項 */
+async function sellable(db: Db, sbx: string, productId: number, optionId: number) {
+  const [p] = await q(db, "SELECT p.id, p.stock, p.status, p.badge, EXISTS (SELECT 1 FROM product_options o WHERE o.product_id = p.id) AS has_options FROM products p WHERE p.sandbox_id = ? AND p.id = ?", [sbx, productId])
+  if (!p || p.status !== 'active') return null
+  const hasOptions = !!Number(p.has_options)
+  if (hasOptions && !optionId) throw new HttpError(400, '請先選擇規格', 'NEED_OPTION', { option: '請先選擇規格' })
+  if (!hasOptions && optionId) throw new HttpError(400, '這個商品沒有這個規格', 'BAD_OPTION')
+  let stock = Number(p.stock)
+  if (optionId) {
+    const [o] = await q(db, 'SELECT stock FROM product_options WHERE id = ? AND product_id = ?', [optionId, productId])
+    if (!o) throw new HttpError(400, '這個規格已經停售了', 'BAD_OPTION')
+    stock = Number(o.stock)
+  }
+  return { preorder: p.badge === 'preorder', stock }
+}
+
+/** 設定某商品（某規格）的數量（0 = 移除）；add = true 時改為累加 */
 memberRouter.put('/cart', member, async (req, res) => {
   const d = body(req, cartSetSchema.extend({ add: z.boolean().optional() }))
-  const [p] = await q(pool, 'SELECT id, stock, status, badge FROM products WHERE sandbox_id = ? AND id = ?', [sbxOf(req), d.productId])
-  if (!p || p.status !== 'active') throw notFound('找不到這個商品，可能已經下架了')
-  const [cur] = await q(pool, 'SELECT qty FROM cart_items WHERE user_id = ? AND product_id = ?', [uid(req), d.productId])
+  const where = 'user_id = ? AND product_id = ? AND option_id = ?'
+  const key = [uid(req), d.productId, d.optionId]
+  if (d.qty === 0 && !d.add) {
+    await exec(pool, `DELETE FROM cart_items WHERE ${where}`, key)
+    res.json({ qty: 0, count: await cartCount(sbxOf(req), uid(req)) }); return
+  }
+  const p = await sellable(pool, sbxOf(req), d.productId, d.optionId)
+  if (!p) throw notFound('找不到這個商品，可能已經下架了')
+  const [cur] = await q(pool, `SELECT qty FROM cart_items WHERE ${where}`, key)
   let qty = d.add ? Number(cur?.qty ?? 0) + d.qty : d.qty
   if (qty > MAX_QTY) throw new HttpError(400, `每樣商品最多買 ${MAX_QTY} 件`, 'MAX_QTY')
-  if (qty > 0 && p.badge !== 'preorder') {
-    const stock = Number(p.stock)
-    if (stock <= 0) throw new HttpError(409, '這個商品已經售完了', 'SOLD_OUT')
-    if (qty > stock) { if (d.add) throw new HttpError(409, `庫存只剩 ${stock} 件，購物車裡已經有 ${cur?.qty ?? 0} 件`, 'NO_STOCK'); qty = stock }
+  if (qty > 0 && !p.preorder) {
+    if (p.stock <= 0) throw new HttpError(409, d.optionId ? '這個規格已經售完了' : '這個商品已經售完了', 'SOLD_OUT')
+    if (qty > p.stock) { if (d.add) throw new HttpError(409, `庫存只剩 ${p.stock} 件，購物車裡已經有 ${cur?.qty ?? 0} 件`, 'NO_STOCK'); qty = p.stock }
   }
-  if (qty <= 0) await exec(pool, 'DELETE FROM cart_items WHERE user_id = ? AND product_id = ?', [uid(req), d.productId])
-  else await exec(pool, 'INSERT INTO cart_items (sandbox_id, user_id, product_id, qty) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE qty = VALUES(qty)', [sbxOf(req), uid(req), d.productId, qty])
+  if (qty <= 0) await exec(pool, `DELETE FROM cart_items WHERE ${where}`, key)
+  else await exec(pool, 'INSERT INTO cart_items (sandbox_id, user_id, product_id, option_id, qty) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE qty = VALUES(qty)', [sbxOf(req), ...key, qty])
   res.json({ qty, count: await cartCount(sbxOf(req), uid(req)) })
 })
 
-/** 登入前放在瀏覽器的購物車，登入後合併進來（數量相加、超過庫存或上限自動調整） */
+/** 登入前放在瀏覽器的購物車，登入後合併進來（數量相加、超過庫存或上限自動調整；已失效的規格略過） */
 memberRouter.post('/cart/merge', member, async (req, res) => {
   const { items } = body(req, cartMergeSchema)
+  const skipped: number[] = []
   for (const it of items) {
-    const [p] = await q(pool, "SELECT stock, badge FROM products WHERE sandbox_id = ? AND id = ? AND status = 'active'", [sbxOf(req), it.productId])
-    if (!p) continue
-    const [cur] = await q(pool, 'SELECT qty FROM cart_items WHERE user_id = ? AND product_id = ?', [uid(req), it.productId])
-    const cap = p.badge === 'preorder' ? MAX_QTY : Math.min(MAX_QTY, Number(p.stock))
+    let p: Awaited<ReturnType<typeof sellable>> = null
+    try { p = await sellable(pool, sbxOf(req), it.productId, it.optionId) } catch { p = null }
+    if (!p) { skipped.push(it.productId); continue }
+    const key = [uid(req), it.productId, it.optionId]
+    const [cur] = await q(pool, 'SELECT qty FROM cart_items WHERE user_id = ? AND product_id = ? AND option_id = ?', key)
+    const cap = p.preorder ? MAX_QTY : Math.min(MAX_QTY, p.stock)
     const qty = Math.min(cap, Number(cur?.qty ?? 0) + it.qty)
-    if (qty > 0) await exec(pool, 'INSERT INTO cart_items (sandbox_id, user_id, product_id, qty) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE qty = VALUES(qty)', [sbxOf(req), uid(req), it.productId, qty])
+    if (qty > 0) await exec(pool, 'INSERT INTO cart_items (sandbox_id, user_id, product_id, option_id, qty) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE qty = VALUES(qty)', [sbxOf(req), ...key, qty])
   }
-  res.json({ count: await cartCount(sbxOf(req), uid(req)) })
+  res.json({ count: await cartCount(sbxOf(req), uid(req)), skipped: skipped.length })
 })
 
 memberRouter.post('/coupon/check', member, async (req, res) => {
@@ -94,8 +118,11 @@ memberRouter.post('/checkout', member, async (req, res) => {
     ])
     const no = liveOrderNo(now, r.insertId)
     await exec(conn, 'UPDATE orders SET no = ? WHERE id = ?', [no, r.insertId])
-    await exec(conn, 'INSERT INTO order_items (sandbox_id, order_id, product_id, hall, name, price, qty) VALUES ?', [lines.map((l) => [sbxOf(req), r.insertId, l.product.id, l.product.hall, l.product.name, l.unit, l.qty])])
-    for (const l of lines) await exec(conn, "UPDATE products SET stock = CASE WHEN badge = 'preorder' THEN stock ELSE stock - ? END, sold = sold + ? WHERE id = ?", [l.qty, l.qty, l.product.id])
+    await exec(conn, 'INSERT INTO order_items (sandbox_id, order_id, product_id, option_id, option_label, hall, name, price, qty) VALUES ?', [lines.map((l) => [sbxOf(req), r.insertId, l.product.id, l.option?.id ?? null, l.option?.label ?? '', l.product.hall, l.product.name, l.unit, l.qty])])
+    for (const l of lines) {
+      await exec(conn, "UPDATE products SET stock = CASE WHEN badge = 'preorder' THEN stock ELSE stock - ? END, sold = sold + ? WHERE id = ?", [l.qty, l.qty, l.product.id])
+      if (l.option) await exec(conn, "UPDATE product_options SET stock = IF(? = 'preorder', stock, stock - ?), sold = sold + ? WHERE id = ?", [l.product.badge, l.qty, l.qty, l.option.id])
+    }
     if (coupon) await exec(conn, 'UPDATE coupons SET used = used + 1 WHERE sandbox_id = ? AND code = ?', [sbxOf(req), coupon.code])
     await exec(conn, 'DELETE FROM cart_items WHERE user_id = ?', [uid(req)])
     // 順手記下收件資料，下次結帳自動帶入
@@ -127,8 +154,7 @@ memberRouter.post('/orders/:no/cancel', member, async (req, res) => {
     const [o] = await q(conn, 'SELECT * FROM orders WHERE sandbox_id = ? AND user_id = ? AND no = ? FOR UPDATE', [sbxOf(req), uid(req), String(req.params.no)])
     if (!o) throw notFound('找不到這筆訂單')
     if (o.status !== 'pending') throw new HttpError(409, '只有待付款的訂單可以自行取消；已付款的訂單請聯絡客服', 'NOT_PENDING')
-    const items = await q(conn, 'SELECT product_id, qty FROM order_items WHERE order_id = ?', [o.id])
-    for (const it of items) if (it.product_id) await exec(conn, "UPDATE products SET stock = CASE WHEN badge = 'preorder' THEN stock ELSE stock + ? END, sold = GREATEST(0, sold - ?) WHERE id = ?", [it.qty, it.qty, it.product_id])
+    await restock(conn, o.id)
     if (o.coupon_code) await exec(conn, 'UPDATE coupons SET used = GREATEST(0, used - 1) WHERE sandbox_id = ? AND code = ?', [sbxOf(req), o.coupon_code])
     await exec(conn, "UPDATE orders SET status = 'cancelled', cancelled_at = ? WHERE id = ?", [new Date(), o.id])
   })
@@ -140,7 +166,7 @@ const toOrder = (o: Row, items: Row[]) => ({
   subtotal: Number(o.subtotal), shippingFee: Number(o.shipping_fee), discount: Number(o.discount), total: Number(o.total), coupon: o.coupon_code as string,
   shipMethod: o.ship_method as string, recipient: o.recipient as string, phone: o.phone as string, address: o.address as string, note: o.note as string,
   trackingNo: o.tracking_no as string, createdAt: iso(o.created_at), paidAt: iso(o.paid_at), shippedAt: iso(o.shipped_at), deliveredAt: iso(o.delivered_at), cancelledAt: iso(o.cancelled_at),
-  items: items.map((i) => ({ productId: i.product_id as number | null, hall: i.hall as string, name: i.name as string, price: Number(i.price), qty: Number(i.qty), art: json<Art | null>(i.art, null) })),
+  items: items.map((i) => ({ productId: i.product_id as number | null, hall: i.hall as string, name: i.name as string, option: (i.option_label as string) || '', price: Number(i.price), qty: Number(i.qty), art: json<Art | null>(i.art, null) })),
 })
 
 memberRouter.get('/my/orders', member, async (req, res) => {

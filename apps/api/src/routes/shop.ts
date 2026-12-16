@@ -1,10 +1,10 @@
 // 前台（不需登入）：首頁、主題館、商品列表與搜尋、商品頁、圖片
 import { Router } from 'express'
 import { z } from 'zod'
-import { HALL_INFO, HALLS, isHall, SORTS, type Hall } from '@ptt/shared'
+import { HALL_INFO, HALLS, isHall, SORTS, TYPE_KEYS, type Hall } from '@ptt/shared'
 import { pool, q } from '../db/pool'
 import { badRequest, notFound } from '../lib/errors'
-import { CARD_COLS, like, PRICE_SQL, toCard, toDetail } from '../services/shop'
+import { CARD_COLS, like, optionsFor, PRICE_SQL, toCard, toDetail } from '../services/shop'
 import { boxSummaries } from '../services/kuji'
 
 export const shopRouter = Router()
@@ -17,6 +17,7 @@ const listQuery = z.object({
   sale: z.enum(['1']).optional(),
   featured: z.enum(['1']).optional(),
   badge: z.enum(['new', 'limited', 'preorder', 'hot']).optional(),
+  type: z.enum(TYPE_KEYS).optional(),
   instock: z.enum(['1']).optional(),
   min: z.coerce.number().int().min(0).max(99999).optional(),
   max: z.coerce.number().int().min(0).max(99999).optional(),
@@ -44,6 +45,7 @@ shopRouter.get('/products', async (req, res) => {
   if (f.sale) where.push('p.sale_price IS NOT NULL AND (p.sale_ends_at IS NULL OR p.sale_ends_at > UTC_TIMESTAMP())')
   if (f.featured) where.push('p.featured = 1')
   if (f.badge) { where.push('p.badge = ?'); args.push(f.badge) }
+  if (f.type) { where.push('p.type = ?'); args.push(f.type) }
   if (f.instock) where.push("(p.stock > 0 OR p.badge = 'preorder')")
   if (f.min !== undefined) { where.push(`${PRICE_SQL} >= ?`); args.push(f.min) }
   if (f.max !== undefined) { where.push(`${PRICE_SQL} <= ?`); args.push(f.max) }
@@ -88,10 +90,16 @@ shopRouter.get('/products/:id', async (req, res) => {
   const id = Number(req.params.id)
   if (!Number.isInteger(id) || id <= 0) throw notFound('找不到這個商品')
   const sbx = req.sandbox!.id
-  const [r] = await q(pool, "SELECT p.* FROM products p WHERE p.sandbox_id = ? AND p.id = ? AND p.status = 'active'", [sbx, id])
+  const [r] = await q(pool, `SELECT ${CARD_COLS}, p.age, p.size, p.material, p.description, p.stats, p.specs, p.status FROM products p WHERE p.sandbox_id = ? AND p.id = ? AND p.status = 'active'`, [sbx, id])
   if (!r) throw notFound('找不到這個商品，可能已經下架了')
   const p = toDetail(r)
-  if (req.user) p.favorite = !!(await q(pool, 'SELECT 1 FROM favorites WHERE user_id = ? AND product_id = ?', [req.user.id, id]))[0]
+  p.options = await optionsFor(pool, id)
+  if (req.user) {
+    const u = req.user.id
+    p.favorite = !!(await q(pool, 'SELECT 1 FROM favorites WHERE user_id = ? AND product_id = ?', [u, id]))[0]
+    p.alert = !!(await q(pool, 'SELECT 1 FROM restock_alerts WHERE user_id = ? AND product_id = ? AND notified_at IS NULL', [u, id]))[0]
+    p.canReview = !!(await q(pool, "SELECT 1 FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.sandbox_id = ? AND o.user_id = ? AND i.product_id = ? AND o.status IN ('paid','shipped','delivered') LIMIT 1", [sbx, u, id]))[0]
+  }
   const related = await q(pool, `SELECT ${CARD_COLS} FROM products p WHERE p.sandbox_id = ? AND p.hall = ? AND p.id <> ? AND p.status = 'active' ORDER BY p.series = ? DESC, p.sold DESC LIMIT 4`, [sbx, r.hall, id, r.series])
   res.json({ product: p, related: related.map(toCard) })
 })

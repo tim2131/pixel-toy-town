@@ -7,7 +7,8 @@ import { config } from '../config'
 import { exec, pool, q, tx } from '../db/pool'
 import { HttpError } from '../lib/errors'
 import { logger } from '../lib/logger'
-import { COUPONS, KUJI, PRODUCTS } from './content'
+import { COUPONS, KUJI, optionsOf, PRODUCTS, releaseOf, specsOf, typeOf } from './content'
+import { seedSite } from './siteSeed'
 
 export const BCRYPT_COST = config.isTest ? 4 : 12
 let demoHash: Promise<string> | null = null
@@ -53,12 +54,20 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
   const others = uids.slice(2)
 
   // ---- 商品（特價截止時間依今天往後排）
-  await exec(conn, 'INSERT INTO products (sandbox_id, sku, hall, name, series, price, sale_price, sale_ends_at, featured, stock, sold, badge, age, size, material, summary, description, stats, art, created_at) VALUES ?', [
-    PRODUCTS.map((p, i) => [sbx, `${p.hall.slice(0, 2).toUpperCase()}-${String(101 + i).padStart(3, '0')}`, p.hall, p.name, p.series, p.price, p.sale ?? null,
-      p.sale && p.saleDays ? new Date(Date.now() + p.saleDays * DAY) : null, p.featured ? 1 : 0, p.stock, p.sold, p.badge, p.age, p.size, p.material, p.summary, p.description,
-      JSON.stringify(p.stats), JSON.stringify(p.art), ago(p.badge === 'new' ? 3 + (i % 5) : 30 + i * 2)]),
+  const dayStr = (d: number) => new Date(Date.now() + d * DAY + 8 * 3600e3).toISOString().slice(0, 10)
+  const seedRows = PRODUCTS.map((p, i) => {
+    const type = typeOf(p), opts = optionsOf(p, type)
+    return { p, i, type, opts, stock: opts.length ? opts.reduce((s, o) => s + o[2], 0) : p.stock }
+  })
+  await exec(conn, 'INSERT INTO products (sandbox_id, sku, hall, type, name, series, price, sale_price, sale_ends_at, featured, stock, sold, badge, age, size, material, summary, description, stats, specs, art, release_at, created_at) VALUES ?', [
+    seedRows.map(({ p, i, type, stock }) => [sbx, `${p.hall.slice(0, 2).toUpperCase()}-${String(101 + i).padStart(3, '0')}`, p.hall, type, p.name, p.series, p.price, p.sale ?? null,
+      p.sale && p.saleDays ? new Date(Date.now() + p.saleDays * DAY) : null, p.featured ? 1 : 0, stock, p.sold, p.badge, p.age, p.size, p.material, p.summary, p.description,
+      JSON.stringify(p.stats), JSON.stringify(specsOf(p, type)), JSON.stringify(p.art), dayStr(releaseOf(p, i)), ago(p.badge === 'new' ? 3 + (i % 5) : 30 + i * 2)]),
   ])
-  const products = await q<{ id: number; hall: string; name: string; price: number; sale_price: number | null }>(conn, 'SELECT id, hall, name, price, sale_price FROM products WHERE sandbox_id = ? ORDER BY id', [sbx])
+  const pidRows = await q<{ id: number }>(conn, 'SELECT id FROM products WHERE sandbox_id = ? ORDER BY id', [sbx])
+  const optRows = seedRows.flatMap(({ opts }, i) => opts.map(([label, delta, stock], k) => [sbx, pidRows[i].id, label, delta, stock, Math.floor(rand(i * 7 + k, 31) * 40), k]))
+  if (optRows.length) await exec(conn, 'INSERT INTO product_options (sandbox_id, product_id, label, price_delta, stock, sold, sort) VALUES ?', [optRows])
+  const products = await q<{ id: number; hall: string; name: string; price: number; sale_price: number | null }>(conn, "SELECT id, hall, name, price, sale_price FROM products WHERE sandbox_id = ? AND badge <> 'preorder' AND release_at <= CURRENT_DATE() ORDER BY id", [sbx])
 
   // ---- 優惠碼
   await exec(conn, 'INSERT INTO coupons (sandbox_id, code, kind, value, min_spend, usage_limit, used, expires_at, active) VALUES ?', [
@@ -137,7 +146,9 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
   // ---- 收藏與購物車（示範會員）
   const fav = ['熔岩犀角獸', '巡航艦', '睡衣精靈盲盒', '燕型偵察機'].map(byName)
   await exec(conn, 'INSERT INTO favorites (sandbox_id, user_id, product_id, created_at) VALUES ?', [fav.map((p, i) => [sbx, member, p.id, ago(10 - i * 2)])])
-  await exec(conn, 'INSERT INTO cart_items (sandbox_id, user_id, product_id, qty, added_at) VALUES ?', [[[sbx, member, byName('燈籠鰭獸').id, 1, ago(1, 22)], [sbx, member, byName('迷你雞排攤').id, 2, ago(1, 22, 1)]]])
+  const firstOpt = async (pid: number) => Number((await q(conn, 'SELECT id FROM product_options WHERE product_id = ? ORDER BY sort LIMIT 1', [pid]))[0]?.id ?? 0)
+  const cartSeed = [[byName('燈籠鰭獸').id, 1, ago(1, 22)], [byName('迷你雞排攤').id, 2, ago(1, 22, 1)]] as const
+  await exec(conn, 'INSERT INTO cart_items (sandbox_id, user_id, product_id, option_id, qty, added_at) VALUES ?', [await Promise.all(cartSeed.map(async ([pid, n, at]) => [sbx, member, pid, await firstOpt(pid), n, at]))])
 
   // ---- 集章（示範會員已經逛過兩館）
   await exec(conn, 'INSERT INTO stamps (sandbox_id, user_id, code, earned_at) VALUES ?', [[[sbx, member, 'hall_kaiju', ago(18, 20)], [sbx, member, 'hall_mecha', ago(4, 22)], [sbx, member, 'kuji', ago(4, 22, 1)]]])
@@ -148,6 +159,9 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
     [5, '出貨', '訂單 15 筆', '批次出貨'], [3, '調整庫存', 'VX-07 先鋒號', '+20'], [2, '新增優惠碼', 'PIXEL10', '滿 1,000 打 9 折'], [0, '登入', DEMO[1].name, '後台登入'],
   ]
   await exec(conn, 'INSERT INTO admin_logs (sandbox_id, user_id, action, target, detail, created_at) VALUES ?', [LOGS.map(([d, a, t, x], i) => [sbx, admin, a, t, x, ago(d, 9 + i, LOGS.length - i)])])
+
+  // ---- 最新消息、評價、到貨通知、站內通知、客服信箱
+  await seedSite(conn, sbx, { member, admin, others })
 }
 
 export interface Sandbox { id: string; lastSeenAt: Date; permanent: boolean }
@@ -233,7 +247,7 @@ export async function resetSandbox(id: string) {
   const [r] = await q(pool, 'SELECT permanent FROM sandboxes WHERE id = ?', [id])
   if (r && Number(r.permanent)) throw new HttpError(403, '正式資料不能重設', 'FORBIDDEN')
   await tx(async (conn) => {
-    for (const t of ['stamps', 'kuji_draws', 'kuji_prizes', 'kuji_boxes', 'order_items', 'orders', 'cart_items', 'favorites', 'coupons', 'products', 'images', 'admin_logs', 'users']) await exec(conn, `DELETE FROM ${t} WHERE sandbox_id = ?`, [id])
+    for (const t of ['notifications', 'messages', 'restock_alerts', 'reviews', 'news', 'stamps', 'kuji_draws', 'kuji_prizes', 'kuji_boxes', 'order_items', 'orders', 'cart_items', 'favorites', 'coupons', 'product_options', 'products', 'images', 'admin_logs', 'users']) await exec(conn, `DELETE FROM ${t} WHERE sandbox_id = ?`, [id])
     await seedSandbox(conn, id)
   })
 }

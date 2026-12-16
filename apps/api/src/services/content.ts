@@ -1,16 +1,30 @@
 // 示範資料：商品與一番賞（全部為原創虛構的角色與商品）
-import type { Art, Badge, Hall, KujiTier } from '@ptt/shared'
+import type { Art, Badge, Hall, KujiTier, ProductType } from '@ptt/shared'
 
 export interface SeedProduct {
   hall: Hall; name: string; series: string; price: number; sale?: number; saleDays?: number; featured?: boolean
   stock: number; sold: number; badge: Badge; age: string; size: string; material: string
   summary: string; description: string; stats: Record<string, string | number>; art: Art
+  /** 發售日（距今天數，負數＝已發售；沒給就依徽章推算） */
+  release?: number
+  type?: ProductType
+  specs?: Record<string, string | number | boolean>
+  /** 購買選項：[名稱, 加價, 庫存]；有選項時商品總庫存＝各選項庫存加總 */
+  options?: [string, number, number][]
 }
 
 const P = (hall: Hall, rows: Omit<SeedProduct, 'hall'>[]) => rows.map((r) => ({ hall, ...r }))
 
 export const PRODUCTS: SeedProduct[] = [
   ...P('kaiju', [
+    { name: '荒頸獸 RUDO 軟膠', series: '店長看板', price: 2480, featured: true, stock: 12, sold: 57, badge: 'new', age: '15+', size: '全長 32 cm・高 21 cm', material: '軟膠（PVC）＋夜光件', release: -6, options: [['標準配色', 0, 8], ['夜光限定色', 400, 4]], specs: { height: 21, joints: '頭、雙手、尾巴', glow: true },
+      summary: '本店原創看板怪獸：岩刺項圈、長吻與尾端骨錘，裂縫會夜光', description: '從廢墟大樓後方探出頭的那隻，就是牠。以粗脖巨蜥為靈感重新設計的雙足巨獸：前傾的身體、粗壯的脖子圍著一圈岩刺、長長的吻部，尾巴末端是一顆骨錘。\n\n身上的熔岩裂縫使用夜光軟膠，關燈後會透出橘色微光。頭、雙手、尾巴可轉動。\n\n附贈：瓦礫地台 1 片、號外報紙小卡 1 張。',
+      stats: { size: 5, power: 5, rarity: 4 }, art: { kind: 'rudo', seed: 1, palette: ['#4a4038', '#ff7a2f', '#ffd166'] } },
+    { name: '荒頸獸 RUDO 1/350 GK 胸像', series: '店長看板', price: 3680, stock: 6, sold: 19, badge: 'limited', age: '15+', size: '高 16 cm（含底座）', material: '樹脂', type: 'gk', release: -20,
+      summary: '原型師親手雕刻的樹脂胸像，可選白模或代工塗裝', description: '荒頸獸的胸像 GK，岩刺項圈與脖子上的鱗片紋路都是手工雕刻。白模版需要自行打磨、組裝與上色；代工塗裝版由合作塗裝師完成，約 21 天出貨。\n\n附贈：黑色木紋底座、塗裝參考色票。',
+      specs: { scale: '1/350', sculptor: '工作室 SLAB', parts: 14, paint: '白模（未塗裝）', resin: '樹脂（Resin）' },
+      options: [['白模（未塗裝）', 0, 4], ['代工塗裝', 1200, 2]],
+      stats: { size: 3, power: 5, rarity: 5 }, art: { kind: 'rudo', seed: 2, palette: ['#c9c3b8', '#9a9387', '#eeeae2'] } },
     { name: '渦潮甲獸 MARU', series: '深海甦醒', price: 1280, featured: true, stock: 18, sold: 142, badge: 'hot', age: '15+', size: '高 23 cm', material: '軟膠（PVC）',
       summary: '殼上長滿珊瑚的深海甲殼巨獸，大鉗子可以開合', description: '在港口外海沉睡百年的甲殼巨獸。背殼上的珊瑚以手工噴漆一顆顆上色，雙鉗與四條步足皆可轉動，放在書桌上就是一座小小的海底廢墟。\n\n附贈：破碎碼頭地台 1 片。',
       stats: { size: 5, power: 4, rarity: 3 }, art: { kind: 'kaiju', seed: 10, palette: ['#2f6f73', '#e0784a', '#f2d6a2'] } },
@@ -20,7 +34,7 @@ export const PRODUCTS: SeedProduct[] = [
     { name: '熔岩犀角獸 GANRO', series: '火山巨獸', price: 1680, stock: 9, sold: 203, badge: 'hot', age: '15+', size: '高 15 cm', material: 'ABS＋PVC',
       summary: '全身 22 處可動，背上的熔岩裂縫用透明件呈現', description: '從火山口爬出的犀角巨獸。背部熔岩裂縫採用透明橘色零件，搭配附贈的 LED 底座會從內部透光。\n\n可動：頭、頸、肩、肘、腕、腰、膝、踝與尾巴，共 22 處。',
       stats: { size: 4, power: 5, rarity: 3 }, art: { kind: 'kaiju', seed: 12, palette: ['#3a2e39', '#ff6b35', '#ffd166'] } },
-    { name: '灰燼翼獸 SUSU', series: '火山巨獸', price: 1980, stock: 4, sold: 61, badge: 'limited', age: '15+', size: '翼展 30 cm', material: 'PVC＋金屬骨架',
+    { name: '灰燼翼獸 SUSU', series: '火山巨獸', price: 1980, stock: 0, sold: 61, badge: 'limited', age: '15+', size: '翼展 30 cm', material: 'PVC＋金屬骨架',
       summary: '翼膜內含金屬骨架，可以展開成各種飛行姿勢', description: '限量 500 隻，附獨立編號證書。翼膜內藏可彎折的金屬骨架，展開、收合、俯衝都能定型。',
       stats: { size: 4, power: 3, rarity: 5 }, art: { kind: 'kaiju', seed: 13, palette: ['#4a4e69', '#c9ada7', '#ef233c'] } },
     { name: '齒輪甲蟲 BOLT', series: '鋼鐵外殼', price: 2280, stock: 12, sold: 47, badge: '', age: '15+', size: '長 12 cm', material: '鋅合金＋ABS',
@@ -58,7 +72,11 @@ export const PRODUCTS: SeedProduct[] = [
     { name: '重型光束砲配件組', series: '武裝配件', price: 580, stock: 45, sold: 160, badge: '', age: '8+', size: '長 14 cm', material: 'PS',
       summary: '肩扛式光束砲與彈藥箱，通用 3 mm 接頭', description: '肩扛式光束砲附可展開的支架與 2 個彈藥箱。通用 3 mm 接頭，大部分 1/100 機體都能裝備。',
       stats: { joints: 3, parts: 36, level: 1 }, art: { kind: 'cannon', seed: 163, palette: ['#4b5563', '#a3e635', '#111827'] } },
-    { name: '格納庫整備架', series: '武裝配件', price: 1180, stock: 0, sold: 52, badge: 'preorder', age: '12+', size: '寬 30 cm', material: 'PS＋ABS',
+    { name: 'VX-07 景品公仔「出擊姿勢」', series: '先鋒部隊', price: 690, stock: 14, sold: 88, badge: '', age: '12+', size: '高 18 cm', material: 'PVC', type: 'prize', release: -35,
+      summary: '夾娃娃機的人氣景品，完成品直接擺，不用組裝', description: '先鋒號單膝跪地、準備出擊的姿勢，完成品不需組裝。景品非一般零售版，部分商品外盒有輕微壓痕，可在選項中挑選。',
+      specs: { line: '先鋒部隊景品 第 1 彈', height: 18, box: '全新未拆' }, options: [['全新未拆', 0, 10], ['盒損（內容物完好）', -150, 4]],
+      stats: { joints: 0, parts: 1, level: 1 }, art: { kind: 'mech', seed: 109, palette: ['#e9ecef', '#1d4ed8', '#facc15'] } },
+    { name: '格納庫整備架', series: '武裝配件', price: 1180, stock: 0, sold: 52, badge: 'preorder', age: '12+', size: '寬 30 cm', material: 'PS＋ABS', release: 30,
       summary: '可以放兩台 1/100 機體的整備架，附 4 位整備員', description: '雙層整備架，可以同時停放兩台 1/100 機體，附階梯、吊臂與 4 位 1/100 整備員人偶。預購商品，約 30 天後出貨。',
       stats: { joints: 6, parts: 210, level: 3 }, art: { kind: 'rack', seed: 179, palette: ['#facc15', '#111827', '#6b7280'] } },
   ]),
@@ -84,6 +102,13 @@ export const PRODUCTS: SeedProduct[] = [
     { name: '行星軌道儀', series: '觀星教具', price: 1380, stock: 19, sold: 57, badge: '', age: '8+', size: '直徑 30 cm', material: '金屬＋木頭',
       summary: '轉動手把，八大行星會依照相對速度繞著太陽轉', description: '以齒輪組模擬行星公轉的相對速度，轉動手把就能看到內行星跑得比外行星快。附中英對照說明書。',
       stats: { light: '無', mission: 'ORRERY', level: 3 }, art: { kind: 'orrery', seed: 271, palette: ['#facc15', '#a16207', '#0f172a'] } },
+    { name: '軌道站 ORBIT-7 發光模型', series: '星際艦隊', price: 2980, stock: 0, sold: 0, badge: 'preorder', age: '12+', size: '直徑 28 cm', material: 'ABS＋LED', type: 'kit', release: 52,
+      summary: '環形太空站組裝模型，內建 LED 會慢慢旋轉發光，預購中', description: '環形居住區可以轉動，內建 LED 燈條（USB 供電）。預購商品，預計發售日請見發售行事曆。',
+      specs: { scale: '1/700', grade: '中階', parts: 236, glue: false }, stats: { light: '有', mission: 'ORBIT-7', level: 3 }, art: { kind: 'satellite', seed: 251, palette: ['#e5e7eb', '#22d3ee', '#f472b6'] } },
+    { name: '太空人景品 坐姿公仔', series: '登月計畫', price: 590, stock: 18, sold: 64, badge: 'new', age: '6+', size: '高 12 cm', material: 'PVC', type: 'prize', release: -9,
+      summary: '坐在月球石頭上發呆的太空人，景品版', description: '可以放在螢幕旁邊陪你上班的太空人，景品版，完成品。',
+      specs: { line: '登月計畫景品', height: 12, box: '全新未拆' }, options: [['全新未拆', 0, 14], ['外盒小壓痕', -80, 4]],
+      stats: { light: '無', mission: 'REST', level: 1 }, art: { kind: 'astro', seed: 227, palette: ['#f3f4f6', '#fb923c', '#1e3a8a'] } },
     { name: '夜光星座拼圖 500 片', series: '觀星教具', price: 580, stock: 52, sold: 110, badge: '', age: '8+', size: '完成尺寸 52 × 38 cm', material: '紙板',
       summary: '白天是星空圖，關燈後 88 個星座會發光', description: '印有北半球星空圖，夜光油墨標示 88 個星座的連線，關燈後就能對照找星座。',
       stats: { light: '夜光', mission: 'STARMAP', level: 2 }, art: { kind: 'stars', seed: 283, palette: ['#0f172a', '#fde047', '#38bdf8'] } },
@@ -104,13 +129,13 @@ export const PRODUCTS: SeedProduct[] = [
     { name: '睡衣精靈盲盒', series: '睡衣精靈', price: 350, stock: 48, sold: 377, badge: 'limited', age: '8+', size: '約 8 cm・全 8 款', material: 'PVC',
       summary: '抱著枕頭打瞌睡的小精靈，隱藏款會發光', description: '全 8 款，隱藏款「月光精靈」以夜光材質製作，出現機率約 1/96。',
       stats: { kinds: 8, secret: '1 款（夜光）', cute: 5 }, art: { kind: 'plush', seed: 347, palette: ['#c4b5fd', '#93c5fd', '#fef9c3'] } },
-    { name: '抱枕精靈 30 cm', series: '睡衣精靈', price: 680, stock: 25, sold: 98, badge: '', age: '3+', size: '30 cm', material: '短毛絨',
+    { name: '抱枕精靈', series: '睡衣精靈', price: 680, stock: 25, options: [['S（30 cm）', 0, 12], ['M（45 cm）', 300, 9], ['L（60 cm）', 800, 4]], sold: 98, badge: '', age: '3+', size: '30 cm', material: '短毛絨',
       summary: '大大的睡衣精靈抱枕，可以抱著一起睡', description: '短毛絨布料、內填 PP 棉，可以手洗。適合 3 歲以上。',
       stats: { kinds: 1, secret: '無', cute: 5 }, art: { kind: 'plush', seed: 353, palette: ['#a5b4fc', '#fbcfe8', '#ffffff'] } },
     { name: '迷你電鍋扭蛋', series: '迷你家電', price: 150, stock: 100, sold: 165, badge: '', age: '6+', size: '約 4 cm・全 6 款', material: 'PVC',
       summary: '鍋蓋打得開的迷你電鍋，裡面還有一碗白飯', description: '全 6 款顏色，鍋蓋可以打開，裡面放著一碗白飯（可取出）。',
       stats: { kinds: 6, secret: '無', cute: 4 }, art: { kind: 'cooker', seed: 367, palette: ['#ef4444', '#f9fafb', '#22c55e'] } },
-    { name: '復古電視盲盒', series: '迷你家電', price: 320, stock: 0, sold: 0, badge: 'preorder', age: '8+', size: '約 6 cm・全 6 款', material: 'PVC＋貼紙',
+    { name: '復古電視盲盒', series: '迷你家電', price: 320, stock: 0, sold: 0, badge: 'preorder', age: '8+', size: '約 6 cm・全 6 款', material: 'PVC＋貼紙', release: 45,
       summary: '螢幕可以換貼紙的復古電視，預購中', description: '附 6 張可替換的螢幕貼紙（卡通、新聞、彩色測試圖等）。預購商品，約 45 天後出貨。',
       stats: { kinds: 6, secret: '1 款', cute: 4 }, art: { kind: 'tv', seed: 373, palette: ['#a16207', '#86efac', '#1f2937'] } },
   ]),
@@ -167,3 +192,46 @@ export const COUPONS = [
   { code: 'PIXEL10', kind: 'percent', value: 10, minSpend: 1000, usageLimit: 200, expires: 30, active: true },
   { code: 'SUMMER2026', kind: 'amount', value: 200, minSpend: 2000, usageLimit: 100, expires: -20, active: true },
 ] as const
+
+/* ------------------------------------------------------------ 依造型與材質推算商品類型、規格與預設選項 */
+const GOODS = ['boba', 'charm', 'badge', 'sticker', 'stand', 'tag', 'card', 'coaster', 'towel', 'plate', 'stars', 'planet', 'orrery']
+export function typeOf(p: SeedProduct): ProductType {
+  if (p.type) return p.type
+  const k = p.art.kind
+  if (['ruin', 'lamp', 'rack'].includes(k)) return 'scene'
+  if (p.material.includes('合金')) return 'diecast'
+  if (p.hall === 'mecha' && ['mech', 'tank', 'drone', 'cannon'].includes(k)) return 'kit'
+  if (p.material.includes('軟膠')) return 'sofubi'
+  if (['capsule', 'food', 'cooker', 'tv'].includes(k) || /盲盒|扭蛋/.test(p.name)) return 'blindbox'
+  if (k === 'plush') return p.name.includes('盲盒') ? 'blindbox' : 'plush'
+  if (GOODS.includes(k)) return 'goods'
+  return 'figure'
+}
+const num = (s: string, re: RegExp) => { const m = s.match(re); return m ? Number(m[1]) : undefined }
+export function specsOf(p: SeedProduct, t: ProductType): Record<string, string | number | boolean> {
+  if (p.specs) return p.specs
+  const st = p.stats, h = num(p.size, /高\s*(\d+)/)
+  const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '')) as Record<string, string | number | boolean>
+  switch (t) {
+    case 'kit': return clean({ scale: p.size.match(/1\/\d+/)?.[0] ?? '無比例', grade: Number(st.level) >= 4 ? '進階' : Number(st.level) >= 3 ? '中階' : '入門', parts: st.parts, glue: false })
+    case 'blindbox': return clean({ kinds: num(p.size, /全\s*(\d+)\s*款/) ?? st.kinds, secret: st.secret, odds: st.secret && st.secret !== '無' ? '1/48' : undefined, perBox: num(p.size, /全\s*(\d+)\s*款/) ?? st.kinds })
+    case 'sofubi': return clean({ height: h, joints: '頭、雙手', glow: p.material.includes('夜光') })
+    case 'diecast': return clean({ scale: '無比例', weight: 180, height: h })
+    case 'plush': return clean({ size: p.size, washable: true, fill: 'PP 棉' })
+    case 'scene': return clean({ scale: '1/350～1/700', pieces: num(p.size, /(\d+)\s*件/) })
+    case 'goods': return clean({ size: p.size })
+    default: return clean({ scale: '無比例', height: h })
+  }
+}
+/** 盲盒預設兩個選項：單抽與整盒（整盒＝全套不重複，打 95 折） */
+export function optionsOf(p: SeedProduct, t: ProductType): [string, number, number][] {
+  if (p.options) return p.options
+  if (t === 'blindbox' && p.badge !== 'preorder') {
+    const n = Number(specsOf(p, t).perBox ?? 6)
+    const boxes = Math.max(1, Math.floor(p.stock / n / 3))
+    return [['單抽 1 盒', 0, p.stock - boxes * n], [`整盒 ${n} 入（全套不重複）`, Math.round(p.price * n * 0.95) - p.price, boxes]]
+  }
+  return []
+}
+/** 發售日（距今天數） */
+export const releaseOf = (p: SeedProduct, i: number) => p.release ?? (p.badge === 'preorder' ? 30 : p.badge === 'new' ? -(3 + (i % 9)) : -(45 + i * 9))

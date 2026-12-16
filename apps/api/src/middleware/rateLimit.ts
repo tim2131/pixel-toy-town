@@ -40,3 +40,14 @@ export const sandboxLimiter = rateLimit({
   message: message('建立示範環境太頻繁，請稍後再試'),
   skip: (req) => skip() || !!req.sandbox,
 })
+
+/** 客服表單：每個 IP 每小時 8 封 */
+export const contactLimiter = rateLimit({
+  windowMs: 60 * 60e3,
+  limit: 8,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator,
+  message: message('留言次數太多了，請一小時後再試，或直接來信'),
+  skip,
+})
