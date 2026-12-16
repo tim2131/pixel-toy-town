@@ -21,7 +21,7 @@ function setup(c: HTMLCanvasElement, hall: Hall, cssW: number, cssH: number, mod
   c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr)
   c.style.imageRendering = 'auto'
   if (hall === 'kaiju') {
-    const L = makeLayers(cssW, cssH)
+    const L = makeLayers(cssW, cssH, dpr)
     return {
       draw: (t, k = 0) => {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -75,11 +75,11 @@ export function HallIntro({ hall, onDone }: { hall: Hall; onDone: () => void }) 
   const ref = useRef<HTMLCanvasElement>(null)
   const [leaving, setLeaving] = useState(false)
   const done = useRef(false)
+  // 看過完整版沒有：只在一開始讀一次，播完才寫入（避免開發模式重跑 effect 時誤判）
+  const [seen] = useState(() => { try { return sessionStorage.getItem(seenKey(hall)) === '1' } catch { return false } })
   useEffect(() => {
     const c = ref.current
     if (!c) return
-    let seen = false
-    try { seen = sessionStorage.getItem(seenKey(hall)) === '1'; sessionStorage.setItem(seenKey(hall), '1') } catch { /* 忽略 */ }
     const total = INTRO_MS[hall] * (seen ? 0.45 : 1)
     const startK = seen ? 0.42 : 0
     const painter = setup(c, hall, window.innerWidth, window.innerHeight, 'intro')
@@ -88,6 +88,7 @@ export function HallIntro({ hall, onDone }: { hall: Hall; onDone: () => void }) 
     const finish = () => {
       if (done.current) return
       done.current = true
+      try { sessionStorage.setItem(seenKey(hall), '1') } catch { /* 忽略 */ }
       setLeaving(true)
       setTimeout(onDone, 320)
     }
@@ -105,7 +106,7 @@ export function HallIntro({ hall, onDone }: { hall: Hall; onDone: () => void }) 
     const skip = () => { cancelAnimationFrame(raf); finish() }
     window.addEventListener('keydown', skip)
     return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', skip) }
-  }, [hall, onDone])
+  }, [hall, onDone, seen])
   return (
     <div className={`hall-intro intro-${hall}${leaving ? ' leaving' : ''}`} onClick={() => { if (!done.current) { done.current = true; setLeaving(true); setTimeout(onDone, 320) } }} role="presentation">
       <canvas ref={ref} aria-hidden />

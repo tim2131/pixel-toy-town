@@ -31,7 +31,16 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   return data as T
 }
 
+/** 上傳圖片：直接送檔案內容（不是 JSON） */
+async function upload<T>(url: string, file: File): Promise<T> {
+  const r = await fetch(`/api${url}`, { method: 'POST', credentials: 'include', headers: { 'content-type': file.type, 'x-csrf-token': csrf }, body: file })
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) throw new ApiError(r.status, data?.error?.message ?? (r.status === 413 ? '圖片太大了，最大 1.5 MB' : '上傳失敗'), data?.error?.code)
+  return data as T
+}
+
 export const api = {
+  upload,
   get: <T>(url: string, q?: Q) => req<T>('GET', url + qs(q)),
   post: <T>(url: string, body: unknown = {}) => req<T>('POST', url, body),
   put: <T>(url: string, body: unknown = {}) => req<T>('PUT', url, body),

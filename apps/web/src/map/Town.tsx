@@ -1,7 +1,8 @@
 // 首頁地圖：可操控的人偶（鍵盤／點擊／觸控方向鍵）、走進建築轉場、調查彩蛋、依裝置顯示操作說明
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { HALL_INFO, STAMPS, type Hall } from '@ptt/shared'
-import { adjacentProp, BUILDINGS, buildingAt, CAT, doorAt, findPath, H, nearestWalkable, propAt, START, T, W, walkable, type Prop } from './town'
+import { adjacentProp, BUILDINGS, buildingAt, CAT, doorAt, findPath, H, nearestWalkable, placeName, propAt, START, T, W, walkable, type Prop } from './town'
+import { drawActors, makeActors, updateActors } from './actors'
 import { renderLights, renderNight, renderStatic } from './art'
 import { catGrid, picoGrid, playerGrid, spriteCanvas, type Dir } from '../pixel/sprites'
 import { useGo } from '../components/Transition'
@@ -14,17 +15,7 @@ import { useToast } from '../lib/toast'
 import { Px } from '../pixel/icons'
 
 const STEP_MS = 150
-const PLACE: Record<string, string> = { kaiju: '怪獸館門口', mecha: '機甲館門口', space: '太空館門口', gacha: '扭蛋館門口' }
 interface Talk { lines: string[]; i: number; egg?: string }
-
-function placeName(x: number, y: number) {
-  const d = doorAt(x, y)
-  if (d) return PLACE[d.id]
-  if (x >= 20 && x <= 27 && y >= 11 && y <= 18) return '中央廣場'
-  if (y < 12) return x < 24 ? '怪獸館前' : '機甲館前'
-  if (y > 17) return x < 24 ? '太空館一帶' : '扭蛋館一帶'
-  return x < 24 ? '西側大街' : '東側大街'
-}
 
 export function Town() {
   const go = useGo()
@@ -83,24 +74,17 @@ export function Town() {
     sfx('select')
   }, [enter, investigate])
 
-  // 版面大小：電腦看到整張地圖，平板與手機鏡頭跟著人偶
+  // 版面大小：所有裝置都是「鏡頭拉近、跟著人偶走」（像參考的 GBA 畫面），電腦每格 48px、手機 36px
   useEffect(() => {
     const el = wrap.current
     if (!el) return
     const parent = el.parentElement!
     const ro = new ResizeObserver(() => {
       const full = parent.clientWidth
-      // 寬螢幕：整張地圖放進一個畫面（下方露出一點「直接進館」提示可以往下捲）
-      const availH = window.innerHeight - (document.querySelector('.hud')?.clientHeight ?? 64) - 96
-      const fit = Math.min(full / (W * T), availH / (H * T))
-      if (full >= 900 && fit >= 1.2) {
-        setView({ scale: fit, w: Math.floor(W * T * fit), h: Math.floor(H * T * fit) })
-        return
-      }
-      // 平板與手機：放大一點，鏡頭跟著人偶走
-      const scale = full < 768 ? 2.25 : Math.max(2, Math.min(3, full / (W * T)))
-      const h = Math.min(H * T * scale, Math.max(320, window.innerHeight * (full < 768 ? 0.6 : 0.72)))
-      setView({ scale, w: full, h: Math.floor(h) })
+      const hud = document.querySelector('.hud')?.clientHeight ?? 64
+      const scale = full < 768 ? 2.25 : full < 1100 ? 2.6 : 3
+      const h = Math.min(H * T * scale, Math.max(340, full < 768 ? window.innerHeight * 0.62 : window.innerHeight - hud - 70))
+      setView({ scale, w: Math.min(full, W * T * scale), h: Math.floor(h) })
     })
     ro.observe(parent)
     const onResize = () => { ro.unobserve(parent); ro.observe(parent) }
@@ -158,7 +142,8 @@ export function Town() {
     c.style.width = `${view.w}px`; c.style.height = `${view.h}px`
     const io = new IntersectionObserver(([e]) => { visible.current = e.isIntersecting })
     io.observe(c)
-    let raf = 0, lastPlace = '', lastDoor: Hall | null = null, lastNear: Prop | null = null
+    let raf = 0, lastPlace = '', lastDoor: Hall | null = null, lastNear: Prop | null = null, lastT = performance.now()
+    const actors = makeActors()
     const s = st.current
     const still = reducedMotion()
 
@@ -199,9 +184,12 @@ export function Town() {
       ctx.setTransform(sc, 0, 0, sc, -Math.round(camX * sc) , -Math.round(camY * sc))
       ctx.imageSmoothingEnabled = false
       const night = modePref.get() === 'night'
-      ctx.fillStyle = night ? '#120b24' : '#5d9e3e'; ctx.fillRect(camX, camY, vw, vh)
+      ctx.fillStyle = '#0b0716'; ctx.fillRect(camX, camY, vw, vh)
       ctx.drawImage(staticLayer, 0, 0)
       if (night) renderNight(ctx, still ? 0 : now, W * T, H * T)
+      const dt = Math.min(100, now - lastT); lastT = now
+      if (!still) updateActors(actors, dt, s)
+      drawActors(ctx, actors, now, night)
       renderLights(ctx, still ? 0 : now, night)
       // 屋頂的貓
       ctx.drawImage(spriteCanvas(`cat${Math.floor(now / 500) % 2}`, () => catGrid(Math.floor(now / 500) % 2)), CAT.x * T + 3, CAT.y * T + 4)

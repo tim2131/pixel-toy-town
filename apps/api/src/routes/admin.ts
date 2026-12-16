@@ -71,6 +71,10 @@ adminRouter.get('/dashboard', async (req, res) => {
     lowStock: low.map(toCard), kuji: await boxSummaries(sbx, true),
     recent: recent.map((r) => ({ no: r.no as string, kind: r.kind as string, status: r.status as string, total: Number(r.total), name: r.name as string, createdAt: iso(r.created_at) })),
     logs: logs.map((l) => ({ action: l.action as string, target: l.target as string, detail: l.detail as string, who: (l.name as string) ?? '', at: iso(l.created_at) })),
+    inbox: Number((await q(pool, "SELECT COUNT(*) AS n FROM messages WHERE sandbox_id = ? AND status = 'new'", [sbx]))[0]?.n ?? 0),
+    alerts: Number((await q(pool, 'SELECT COUNT(DISTINCT product_id) AS n FROM restock_alerts WHERE sandbox_id = ? AND notified_at IS NULL', [sbx]))[0]?.n ?? 0),
+    otherType: Number((await q(pool, "SELECT COUNT(*) AS n FROM products WHERE sandbox_id = ? AND type = 'other'", [sbx]))[0]?.n ?? 0),
+    reviews: Number((await q(pool, "SELECT COUNT(*) AS n FROM reviews WHERE sandbox_id = ? AND created_at >= UTC_TIMESTAMP() - INTERVAL 7 DAY", [sbx]))[0]?.n ?? 0),
   })
 })
 
@@ -290,7 +294,7 @@ adminRouter.get('/orders/:no', async (req, res) => {
       no: o.no, kind: o.kind, status: o.status, member: o.member, email: o.email, subtotal: Number(o.subtotal), shippingFee: Number(o.shipping_fee), discount: Number(o.discount), total: Number(o.total),
       coupon: o.coupon_code, shipMethod: o.ship_method, recipient: o.recipient, phone: o.phone, address: o.address, note: o.note, trackingNo: o.tracking_no,
       createdAt: iso(o.created_at), paidAt: iso(o.paid_at), shippedAt: iso(o.shipped_at), deliveredAt: iso(o.delivered_at), cancelledAt: iso(o.cancelled_at),
-      items: items.map((i) => ({ productId: i.product_id, hall: i.hall, name: i.name, price: Number(i.price), qty: Number(i.qty), art: json<Art | null>(i.art, null) })),
+      items: items.map((i) => ({ productId: i.product_id, hall: i.hall, name: i.name, option: (i.option_label as string) || '', price: Number(i.price), qty: Number(i.qty), art: json<Art | null>(i.art, null) })),
       prizes: prizes.map((p) => ({ tier: p.tier as string, name: p.name as string, ticketNo: p.ticket_no ? Number(p.ticket_no) : null, art: json<Art | null>(p.art, null) })),
     },
   })
