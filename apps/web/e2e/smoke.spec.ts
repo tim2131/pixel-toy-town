@@ -21,7 +21,7 @@ test.describe('前台瀏覽', () => {
 
   test('主題館：按「略過」立刻結束開場', async ({ page }) => {
     await page.goto('/hall/mecha')
-    await page.getByRole('button', { name: /略過/ }).click()
+    await page.getByRole('button', { name: /略過/ }).click({ timeout: 30_000 }) // 第一次開時開發伺服器要先編譯
     await expect(page.locator('.hall-intro')).toHaveCount(0, { timeout: 3_000 })
   })
 
