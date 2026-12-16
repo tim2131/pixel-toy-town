@@ -90,7 +90,7 @@ export function HallIntro({ hall, onDone }: { hall: Hall; onDone: () => void }) 
       done.current = true
       try { sessionStorage.setItem(seenKey(hall), '1') } catch { /* 忽略 */ }
       setLeaving(true)
-      setTimeout(onDone, 320)
+      setTimeout(onDone, hall === 'kaiju' ? 900 : 320)
     }
     const loop = (now: number) => {
       const k = startK + ((now - t0) / total) * (1 - startK)

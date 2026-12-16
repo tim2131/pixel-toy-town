@@ -147,7 +147,7 @@ export function makeHouse(w: number, dpr: number): House {
  * 畫房子：hit(col) 回傳這一欄被尾巴掃到後經過的秒數比例（<0 表示還沒掃到）。
  * x, y 是房子左上角（CSS px），gh 是重力（每單位時間平方的下墜距離）。
  */
-export function drawHouse(ctx: Ctx, H: House, x: number, y: number, hit: (col: number) => number, gh: number) {
+export function drawHouse(ctx: Ctx, H: House, x: number, y: number, hit: (col: number) => number, gh: number, dir = -1) {
   const q = H.c.width / H.w
   // 先畫已經被掃平剩下的殘根（地面以上 12% 的騎樓柱斷口）
   for (const ch of H.chunks) {
@@ -158,8 +158,8 @@ export function drawHouse(ctx: Ctx, H: House, x: number, y: number, hit: (col: n
       ctx.drawImage(H.c, ch.sx * q, ch.sy * q, Math.max(1, ch.sw * q), Math.max(1, ch.sh * q), x + ch.sx, y + ch.sy, ch.sw, ch.sh)
     } else {
       const cx = x + ch.sx + ch.sw / 2, cy = y + ch.sy + ch.sh / 2
-      const dx = ch.vx * H.w * 1.6 * p, dy = ch.vy * H.h * 1.4 * p + gh * p * p
-      ctx.translate(cx + dx, cy + dy); ctx.rotate(ch.vr * p)
+      const dx = -dir * ch.vx * H.w * 1.6 * p, dy = ch.vy * H.h * 1.4 * p + gh * p * p
+      ctx.translate(cx + dx, cy + dy); ctx.rotate(-dir * ch.vr * p)
       ctx.beginPath(); ctx.moveTo(ch.poly[0] + x - cx, ch.poly[1] + y - cy); for (let k = 2; k < 8; k += 2) ctx.lineTo(ch.poly[k] + x - cx, ch.poly[k + 1] + y - cy); ctx.closePath(); ctx.clip()
       ctx.globalAlpha = Math.max(0, 1 - p * 0.6)
       ctx.drawImage(H.c, ch.sx * q, ch.sy * q, Math.max(1, ch.sw * q), Math.max(1, ch.sh * q), x + ch.sx - cx, y + ch.sy - cy, ch.sw, ch.sh)
@@ -176,7 +176,7 @@ export function drawHouse(ctx: Ctx, H: House, x: number, y: number, hit: (col: n
   for (const b of H.bits) {
     const p = hit(b.col)
     if (p <= 0) continue
-    const bx = x + b.x * H.w + b.vx * H.w * 1.8 * p, by = y + b.y * H.h + b.vy * H.h * 1.5 * p + gh * 1.2 * p * p
+    const bx = x + b.x * H.w - dir * b.vx * H.w * 1.8 * p, by = y + b.y * H.h + b.vy * H.h * 1.5 * p + gh * 1.2 * p * p
     ctx.save(); ctx.translate(bx, by); ctx.rotate(b.vr * p); ctx.globalAlpha = Math.max(0, 1 - p * 0.7)
     const s = b.s * H.w * 0.03
     if (b.kind === 0) { ctx.fillStyle = '#5a4330'; ctx.fillRect(-s * 2, -s * 0.25, s * 4, s * 0.5); ctx.fillStyle = 'rgba(255,230,190,.2)'; ctx.fillRect(-s * 2, -s * 0.25, s * 4, 1) }

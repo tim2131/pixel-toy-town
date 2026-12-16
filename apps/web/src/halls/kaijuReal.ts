@@ -162,6 +162,8 @@ function eyeGlow(ctx: Ctx, s: number, t: number, boost = 1) {
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(e.x - r, e.y - r, r * 2, r * 2); ctx.restore()
 }
 
+/** 開場結束的時間點：主視覺的巨獸從粉塵裡現身並咆哮 */
+let REVEAL_AT = -1e9
 export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   const { w, h } = L
   sky(ctx, w, h, t)
@@ -173,7 +175,8 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   const kAng = Math.atan2(h * 0.62 - h * 0.86, kx - w * 0.68)
   const lit = Math.max(0, 1 - Math.abs(ang[1] - kAng) * 4)
   const pose = idlePose(t)
-  const gl3 = draw3D(ctx, w, h, kx, h * 0.8, s, { jaw: 0, head: Math.sin(t / 2300) * 0.05 - 0.04, breathe: pose.breathe }, t, (u) => 0.18 + Math.sin(t / 1900 - u * 2.2) * 0.16 * u)
+  const since = t - REVEAL_AT, roarNow = since > 250 && since < 2100
+  const gl3 = draw3D(ctx, w, h, kx, h * 0.8, s, { jaw: roarNow ? 1 : 0, head: roarNow ? -0.2 + Math.sin(t / 60) * 0.01 : Math.sin(t / 2300) * 0.05 - 0.04, breathe: pose.breathe }, t, (u) => 0.18 + Math.sin(t / 1900 - u * 2.2) * 0.16 * u)
   if (!gl3) drawKaijuBody(ctx, L.art, kx, h * 0.8, s, pose, lit)
   // 空氣透視：巨獸在中景建築後面，蓋一層薄霧讓牠有距離感
   fog(ctx, w, h, h * 0.5, h * 0.3, 0.22, t)
@@ -185,9 +188,16 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   grade(ctx, w, h)
   fireGlow(ctx, w, h, t)
   windowFires(ctx, L.fires, t)
-  if (gl3) eyeGlow(ctx, s, t); else drawKaijuGlow(ctx, kx, h * 0.8, s, pose, t)
+  if (gl3) eyeGlow(ctx, s, t, roarNow ? 1.5 : 1); else drawKaijuGlow(ctx, kx, h * 0.8, s, pose, t)
   ash(ctx, w, h, t)
   film(ctx, L, t)
+  // 剛從開場接過來：粉塵還沒散，慢慢退開露出巨獸（先露出高處的頭與白眼，地面的塵最後才散）
+  if (since >= 0 && since < 2600) {
+    const a = 1 - ease(clamp01(since / 2600))
+    const g = ctx.createLinearGradient(0, 0, 0, h)
+    g.addColorStop(0, `rgba(230,220,202,${a * 0.75})`); g.addColorStop(1, `rgba(222,210,190,${Math.min(1, a * 1.25)})`)
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
+  }
 }
 
 const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2)
@@ -212,12 +222,13 @@ const TAILW = new Float32Array(48)
 /** 特寫尾巴的位置：尾錘在左領頭，尾根往右後方（巨獸那邊）延伸、越遠越高 */
 function closeTail(k: number) {
   const u = clamp01((k - (IMPACT - 0.035)) / (GONE - IMPACT + 0.035))
-  const X = 6.2 - 22 * (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2) * 0.55 - 22 * u * 0.45
+  // 從畫面「左邊」外面砸進來，往右掃過去（尾錘在右領頭，尾根往左後方延伸）
+  const X = -6.2 + 22 * (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2) * 0.55 + 22 * u * 0.45
   for (let i = 0; i < 12; i++) {
     const s = i / 11 // 0 = 尾錘, 1 = 尾根
     const lag = Math.sin(u * 9 - s * 2.4) * 0.22 * (1 - s)
-    TAILW[i * 4] = X + s * 10.5
-    TAILW[i * 4 + 1] = 0.55 + s * s * 2.4 + lag
+    TAILW[i * 4] = X - s * 10.5
+    TAILW[i * 4 + 1] = 0.22 + s * s * 2.1 + lag
     TAILW[i * 4 + 2] = -2.7 - s * s * 7.5
     TAILW[i * 4 + 3] = 0.3 + Math.pow(s, 0.8) * 1.05
   }
@@ -243,7 +254,7 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
   fog(ctx, w, h, h * 0.62, h * 0.14, 0.5, t)
   // 尾巴離開後：塵土深處，遠遠的巨獸只露出一點輪廓和白眼
   const K = k3()
-  const revealA = clamp01((k - 0.7) / 0.2)
+  const revealA = 0 // 巨獸本體完全不入鏡，只看到尾巴
   if (K && revealA > 0) {
     ctx.save(); ctx.globalAlpha = revealA * 0.75
     draw3D(ctx, w, h, w * (w < 700 ? 0.7 : 0.74), h * 0.8, Math.min(0.95, h / 520), { jaw: 0, head: -0.1, breathe: 0 }, t, () => 0.15)
@@ -264,8 +275,8 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
     for (let i = 0; i < 26 * rumble; i++) { const x = hx - hw / 2 + rr() * hw, y = base - hh * (0.76 - rr() * 0.6) + ((t / 3) % 40); ctx.fillRect(x, y, 1.5, 2 + rr() * 3) }
   }
   // 每一欄被掃到的時間：尾錘（最左端）通過那一欄的瞬間
-  const hitAt = (col: number) => { const cx = hx - hw / 2 + col * hw; let lo = IMPACT - 0.04, hi = GONE; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (tailTipX(m, w) > cx) lo = m; else hi = m } return hi }
-  drawHouse(ctx, house, hx - hw / 2, base - hh, (col) => (k - hitAt(col)) / 0.5, h * 1.1)
+  const hitAt = (col: number) => { const cx = hx - hw / 2 + col * hw; let lo = IMPACT - 0.04, hi = GONE; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (tailTipX(m, w) < cx) lo = m; else hi = m } return hi }
+  drawHouse(ctx, house, hx - hw / 2, base - hh, (col) => (k - hitAt(col)) / 0.5, h * 1.1, 1)
   // 巨尾：極近鏡頭，從右側畫面外砸進來
   if (K && k > IMPACT - 0.04 && k < GONE + 0.02) {
     K.renderTail(w, h, closeTail(k), fireFlicker(t) * 1.1, Math.min(0.55, 760 / w))
@@ -298,6 +309,25 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
   if (since > 0 && since < 0.08) { ctx.fillStyle = `rgba(255,236,200,${0.4 * (1 - since / 0.08)})`; ctx.fillRect(0, 0, w, h) }
   ash(ctx, w, h, t, 120)
   film(ctx, L, t, 1.8)
+  if (k > 0.96) REVEAL_AT = t
+  // 掃過之後：粉塵從地面翻湧上來、越來越濃，最後整個畫面變成一片霧白（接著淡出露出內容頁）
+  if (k > GONE - 0.05) {
+    const p = clamp01((k - (GONE - 0.05)) / 0.34), e = ease(p)
+    for (let i = 0; i < 16; i++) {
+      const drift = Math.sin(t / 900 + i * 1.7) * w * 0.02
+      const cx = w * ((i + 0.5) / 16) + drift, cy = h * (1.02 - e * 0.55 - (i % 3) * 0.07)
+      const r = h * (0.22 + e * 0.95) * (0.75 + (i % 4) * 0.12)
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
+      g.addColorStop(0, `rgba(214,200,176,${0.75 * Math.min(1, p * 1.6)})`); g.addColorStop(0.55, `rgba(200,184,158,${0.4 * Math.min(1, p * 1.6)})`); g.addColorStop(1, 'rgba(200,184,158,0)')
+      ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
+    }
+    const veil = clamp01((k - 0.62) / 0.24)
+    if (veil > 0) {
+      const vg = ctx.createRadialGradient(w / 2, h * 0.55, 0, w / 2, h * 0.55, Math.max(w, h) * 0.8)
+      vg.addColorStop(0, `rgba(236,228,212,${ease(veil)})`); vg.addColorStop(1, `rgba(222,210,190,${ease(veil)})`)
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h)
+    }
+  }
   // 新聞片字卡
   if (k < 0.3) {
     const a = k < 0.04 ? k / 0.04 : k > 0.24 ? (0.3 - k) / 0.06 : 1
