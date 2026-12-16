@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>離線中｜像素玩具城</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14102a; color: #f4f1e8; font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif; text-align: center; padding: 24px; }
+  .box { max-width: 420px; }
+  .px { font-family: ui-monospace, monospace; letter-spacing: .2em; color: #ff4fa3; font-size: 13px; }
+  h1 { margin: 10px 0; font-size: 26px; }
+  p { color: #b9b4d4; line-height: 1.7; }
+  .sig { display: inline-flex; gap: 4px; margin: 18px 0; }
+  .sig i { width: 10px; background: #4ff0e0; border: 2px solid #0b0716; animation: b 1.4s steps(2) infinite; }
+  .sig i:nth-child(1) { height: 10px; } .sig i:nth-child(2) { height: 18px; animation-delay: .2s; } .sig i:nth-child(3) { height: 26px; animation-delay: .4s; opacity: .3; }
+  @keyframes b { 50% { opacity: .25; } }
+  .btn { display: inline-block; text-decoration: none; margin-top: 8px; padding: 10px 22px; font: inherit; font-weight: 700; color: #fff; background: #e0418f; border: 3px solid #0b0716; box-shadow: 4px 4px 0 #0b0716; cursor: pointer; }
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="px">NO SIGNAL</div>
+    <div class="sig" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h1>城鎮暫時斷線了</h1>
+    <p>看起來你的網路離線了。玩具們都還在，連上網路後再回來逛逛吧。</p>
+    <a class="btn" href="/">重新連線</a>
+  </div>
+</body>
+</html>
