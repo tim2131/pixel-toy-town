@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+*.log
+coverage
+.DS_Store
+shots/
+tools/figma-portfolio/out/
+tools/figma-portfolio/code*.js

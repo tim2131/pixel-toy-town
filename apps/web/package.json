@@ -1,0 +1,27 @@
+{
+  "name": "@ptt/web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router": "^7.9.0"
+  },
+  "devDependencies": {
+    "@ptt/shared": "*",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "sass": "^1.93.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.0"
+  },
+  "browserslist": [">0.3% in TW", "last 2 versions", "iOS >= 15", "Safari >= 15", "not dead"]
+}
