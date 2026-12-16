@@ -9,6 +9,10 @@ import { drawTailStrips, TAIL_PIVOT_PT, TAIL_SEGS, tailSpan, drawKaijuBody, draw
 type Ctx = CanvasRenderingContext2D
 interface Layers { w: number; h: number; far: HTMLCanvasElement; mid: HTMLCanvasElement; near: HTMLCanvasElement; noise: HTMLCanvasElement; art: KaijuArt; dpr: number; fires: Fire[] }
 
+/** 日間模式：霧濛濛、滿天煙塵的白天（不是夜裡的火光） */
+let DAY = false
+export const setKaijuDay = (d: boolean) => { DAY = d }
+
 const cvs = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c }
 
 export function makeLayers(w: number, h: number, dpr = 1): Layers {
@@ -23,8 +27,16 @@ export function makeLayers(w: number, h: number, dpr = 1): Layers {
 
 function sky(ctx: Ctx, w: number, h: number, t: number) {
   const g = ctx.createLinearGradient(0, 0, 0, h)
-  g.addColorStop(0, '#1d1a17'); g.addColorStop(0.45, '#4a3e33'); g.addColorStop(0.7, '#8a6a49'); g.addColorStop(1, '#3a2c20')
+  if (DAY) { g.addColorStop(0, '#a9a397'); g.addColorStop(0.45, '#cbc2b1'); g.addColorStop(0.72, '#ddd2bf'); g.addColorStop(1, '#a59885') }
+  else { g.addColorStop(0, '#1d1a17'); g.addColorStop(0.45, '#4a3e33'); g.addColorStop(0.7, '#8a6a49'); g.addColorStop(1, '#3a2c20') }
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
+  if (DAY) {
+    // 白天：太陽被煙塵遮住，只剩一團發白的光暈
+    const sg = ctx.createRadialGradient(w * 0.3, h * 0.22, 0, w * 0.3, h * 0.22, h * 0.6)
+    sg.addColorStop(0, 'rgba(255,250,236,.55)'); sg.addColorStop(0.3, 'rgba(250,240,220,.2)'); sg.addColorStop(1, 'rgba(250,240,220,0)')
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, w, h)
+    return
+  }
   // 廢墟後面的火光（會閃動）
   for (const [x, s, ph] of [[0.18, 1, 0], [0.55, 1.3, 1.7], [0.86, 0.9, 3.1]] as const) {
     const f = 0.75 + Math.sin(t / 180 + ph) * 0.12 + Math.sin(t / 67 + ph) * 0.06
@@ -35,21 +47,27 @@ function sky(ctx: Ctx, w: number, h: number, t: number) {
 }
 
 function fog(ctx: Ctx, w: number, h: number, y: number, thick: number, alpha: number, t: number) {
+  const fc = DAY ? '206,196,178' : '120,105,88', pc = DAY ? '214,204,186' : '140,122,100'
+  if (DAY) alpha = Math.min(0.9, alpha * 1.35)
   const g = ctx.createLinearGradient(0, y - thick, 0, y + thick)
-  g.addColorStop(0, 'rgba(120,105,88,0)'); g.addColorStop(0.5, `rgba(120,105,88,${alpha})`); g.addColorStop(1, 'rgba(120,105,88,0)')
+  g.addColorStop(0, `rgba(${fc},0)`); g.addColorStop(0.5, `rgba(${fc},${alpha})`); g.addColorStop(1, `rgba(${fc},0)`)
   ctx.fillStyle = g; ctx.fillRect(0, y - thick, w, thick * 2)
   // 緩慢飄動的霧團
   for (let i = 0; i < 6; i++) {
     const x = ((i / 6) * w + t * 0.008 * (i % 2 ? 1 : -1) + w) % (w + 200) - 100
     const rg = ctx.createRadialGradient(x, y, 0, x, y, thick * 1.6)
-    rg.addColorStop(0, `rgba(140,122,100,${alpha * 0.6})`); rg.addColorStop(1, 'rgba(140,122,100,0)')
+    rg.addColorStop(0, `rgba(${pc},${alpha * 0.6})`); rg.addColorStop(1, `rgba(${pc},0)`)
     ctx.fillStyle = rg; ctx.fillRect(x - thick * 1.6, y - thick * 1.6, thick * 3.2, thick * 3.2)
   }
 }
 
+/** 白天的空氣透視：越遠越淡、越白 */
+function haze(ctx: Ctx, w: number, h: number, a: number) { if (!DAY) return; ctx.fillStyle = `rgba(214,204,186,${a})`; ctx.fillRect(0, 0, w, h) }
+
 /** 探照燈光束（加亮疊色），回傳光束目前的角度，用來判斷是否照到巨獸 */
 function beams(ctx: Ctx, w: number, h: number, t: number) {
   const out: number[] = []
+  if (DAY) { for (const [, sp, ph] of [[0, 0.00045, 0], [0, 0.00038, 2.2], [0, 0.0006, 4.4]] as const) out.push(-Math.PI / 2 + Math.sin(t * sp + ph) * 0.6); return out }
   ctx.save(); ctx.globalCompositeOperation = 'lighter'
   for (const [bx, sp, ph, wid] of [[0.24, 0.00045, 0, 0.05], [0.68, 0.00038, 2.2, 0.06], [0.92, 0.0006, 4.4, 0.04]] as const) {
     const a = -Math.PI / 2 + Math.sin(t * sp + ph) * 0.6
@@ -73,14 +91,15 @@ function smokeColumn(ctx: Ctx, x: number, base: number, h: number, t: number, i:
     const r = h * (0.03 + p * 0.12)
     const cx = x + Math.sin(p * 4 + i) * h * 0.04 + p * h * 0.08, cy = base - p * h * 0.6
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
-    g.addColorStop(0, `rgba(34,28,23,${0.7 * (1 - p)})`); g.addColorStop(1, 'rgba(34,28,23,0)')
+    const sc = DAY ? '96,88,78' : '34,28,23'
+    g.addColorStop(0, `rgba(${sc},${(DAY ? 0.5 : 0.7) * (1 - p)})`); g.addColorStop(1, `rgba(${sc},0)`)
     ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
   }
 }
 
 function ash(ctx: Ctx, w: number, h: number, t: number, n = 70) {
   const rand = rng(21)
-  ctx.fillStyle = 'rgba(230,215,190,.55)'
+  ctx.fillStyle = DAY ? 'rgba(70,62,52,.45)' : 'rgba(230,215,190,.55)'
   for (let i = 0; i < n; i++) {
     const sp = 0.012 + rand() * 0.02, x0 = rand() * w, y0 = rand() * h
     const y = (y0 + t * sp) % h, x = (x0 + Math.sin(t / 900 + i) * 12 + t * sp * 0.4) % w
@@ -93,14 +112,20 @@ function grade(ctx: Ctx, w: number, h: number) {
   ctx.save()
   // 二戰新聞片：先去掉顏色，再染上舊相紙的褐色，最後拉對比
   ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = 'rgb(128,128,128)'; ctx.fillRect(0, 0, w, h)
-  ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(226,196,150,.85)'; ctx.fillRect(0, 0, w, h)
-  ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(120,80,40,.45)'; ctx.fillRect(0, 0, w, h)
+  if (DAY) {
+    // 白天：淡淡的褪色暖灰，像曝光過度的老照片，不壓暗
+    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(238,226,204,.7)'; ctx.fillRect(0, 0, w, h)
+    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(70,62,50,.25)'; ctx.fillRect(0, 0, w, h)
+  } else {
+    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(226,196,150,.85)'; ctx.fillRect(0, 0, w, h)
+    ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(120,80,40,.45)'; ctx.fillRect(0, 0, w, h)
+  }
   ctx.restore()
 }
 
 /** 窗內的殘火（逐格閃動），調色後才畫 */
 function windowFires(ctx: Ctx, fires: Fire[], t: number) {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (DAY) ctx.globalAlpha = 0.3
   fires.forEach((f, i) => {
     const fl = 0.7 + Math.sin(t / 70 + i * 1.7) * 0.2 + Math.sin(t / 23 + i) * 0.1
     const r = f.s * 1.6 * fl
@@ -113,6 +138,7 @@ function windowFires(ctx: Ctx, fires: Fire[], t: number) {
 
 /** 火光：調色後再疊，保留橘紅色 */
 function fireGlow(ctx: Ctx, w: number, h: number, t: number, power = 1) {
+  if (DAY) power *= 0.35
   ctx.save(); ctx.globalCompositeOperation = 'lighter'
   for (const [x, s, ph] of [[0.18, 1, 0], [0.55, 1.3, 1.7], [0.86, 0.9, 3.1]] as const) {
     const f = (0.6 + Math.sin(t / 180 + ph) * 0.12 + Math.sin(t / 67 + ph) * 0.06) * power
@@ -131,9 +157,9 @@ function film(ctx: Ctx, L: Layers, t: number, flicker = 1) {
   const pat = ctx.createPattern(L.noise, 'repeat')!
   ctx.translate(-ox, -oy); ctx.fillStyle = pat; ctx.fillRect(ox, oy, w, h); ctx.translate(ox, oy)
   if (Math.random() < 0.12) { ctx.fillStyle = 'rgba(240,225,200,.18)'; ctx.fillRect(Math.random() * w, 0, 1, h) }
-  ctx.fillStyle = `rgba(0,0,0,${(0.04 + Math.random() * 0.05) * flicker})`; ctx.fillRect(0, 0, w, h)
+  ctx.fillStyle = `rgba(0,0,0,${(0.04 + Math.random() * 0.05) * flicker * (DAY ? 0.5 : 1)})`; ctx.fillRect(0, 0, w, h)
   const v = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75)
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(10,6,2,.7)')
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, DAY ? 'rgba(60,50,38,.35)' : 'rgba(10,6,2,.7)')
   ctx.fillStyle = v; ctx.fillRect(0, 0, w, h)
   ctx.restore()
 }
@@ -173,6 +199,7 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   const { w, h } = L
   sky(ctx, w, h, t)
   ctx.drawImage(L.far, 0, 0)
+  haze(ctx, w, h, 0.5)
   fog(ctx, w, h, h * 0.62, h * 0.12, 0.35, t)
   // 仰角構圖：腳踩在中景建築後面（畫面底下），頭頂一定留在頁首畫面裡、不會被導覽列切到
   const kb = h * 1.18, top = h * 0.07
@@ -193,6 +220,7 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   fog(ctx, w, h, h * 0.74, h * 0.1, 0.3, t)
   smokeColumn(ctx, w * 0.2, h * 0.72, h, t, 0); smokeColumn(ctx, w * 0.84, h * 0.75, h, t, 1); smokeColumn(ctx, w * 0.46, h * 0.74, h, t, 2)
   ctx.drawImage(L.mid, 0, 0)
+  haze(ctx, w, h, 0.22)
   fog(ctx, w, h, h * 0.84, h * 0.08, 0.28, t)
   ctx.drawImage(L.near, 0, 0)
   grade(ctx, w, h)
@@ -222,28 +250,44 @@ function houseFor(L: Layers, hw: number) {
  */
 const IMPACT = 0.34, GONE = 0.52
 const TAILW = new Float32Array(48)
-/** 特寫尾巴的位置：尾錘在左領頭，尾根往右後方（巨獸那邊）延伸、越遠越高 */
-function closeTail(k: number) {
+/**
+ * 特寫尾巴的位置：從畫面左邊外面砸進來往右掃。前段（尾錘到中段）的高度對準玩具舖的正中間（cy，螢幕 px），
+ * 後段往左後方、越遠越高（接回看不到的巨獸本體）。
+ */
+function closeTail(k: number, w: number, h: number, cy: number) {
   const u = clamp01((k - (IMPACT - 0.035)) / (GONE - IMPACT + 0.035))
-  // 從畫面「左邊」外面砸進來，往右掃過去（尾錘在右領頭，尾根往左後方延伸）
-  const X = -6.2 + 22 * (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2) * 0.55 + 22 * u * 0.45
+  // 整條尾巴（含尾根）都要掃出畫面右邊，所以行程很長、速度很快
+  const X = -6.2 + 34 * (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2) * 0.55 + 34 * u * 0.45
+  const f = w * 0.87
   for (let i = 0; i < 12; i++) {
     const s = i / 11 // 0 = 尾錘, 1 = 尾根
-    const lag = Math.sin(u * 9 - s * 2.4) * 0.22 * (1 - s)
-    TAILW[i * 4] = X - s * 10.5
-    TAILW[i * 4 + 1] = 0.22 + s * s * 2.1 + lag
-    TAILW[i * 4 + 2] = -2.7 - s * s * 7.5
+    const lag = Math.sin(u * 9 - s * 2.4) * 0.18 * (1 - s)
+    const z = -2.7 - s * s * 7.5
+    // 這個深度上「螢幕 y = cy」對應的世界高度（相機高 0.75），再往後段慢慢抬高
+    const yAt = 0.75 - ((cy - h / 2) * -z) / f
+    // 尾根要一直留在畫面外（左上方），才不會看到尾巴的「斷頭」
+    TAILW[i * 4] = X - s * 15
+    TAILW[i * 4 + 1] = yAt + Math.pow(s, 2.2) * 4.6 + lag
+    TAILW[i * 4 + 2] = z
     TAILW[i * 4 + 3] = 0.3 + Math.pow(s, 0.8) * 1.05
   }
   return TAILW
 }
-const tailTipX = (k: number, w: number) => { const t = closeTail(k); return w / 2 + (w * 0.87 * t[0]) / -t[2] }
+/** 尾巴最前緣（尾錘外側）在螢幕上的 x：用來決定每一欄房子被打到的時間點 */
+const tailLeadX = (k: number, w: number, h: number, cy: number) => { const t = closeTail(k, w, h, cy); return w / 2 + (w * 0.87 * (t[0] + t[3])) / -t[2] }
 
 export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
   const { w, h } = L
-  const since = k - IMPACT
+  // 前景玩具舖的位置（佔畫面中央）；尾巴對準它的正中間掃過去
+  const hx = w / 2, base = h * 0.95, hw = Math.min(w * (w < 700 ? 0.98 : 0.64), h * 1.08)
+  const house = houseFor(L, hw), hh = house.h, hcy = base - hh * 0.5
+  // 每一欄被掃到的時間：尾巴最前緣通過那一欄的瞬間
+  const hitAt = (col: number) => { const cx = hx - hw / 2 + col * hw; let lo = IMPACT - 0.04, hi = GONE; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (tailLeadX(m, w, h, hcy) < cx) lo = m; else hi = m } return hi }
+  // 撞擊的瞬間＝尾巴真正碰到房子左緣的那一刻（閃白、劇震、塵土都從這裡開始，跟畫面同步）
+  const HIT0 = hitAt(0.02)
+  const since = k - HIT0
   // 鏡頭震動：撞擊前是越來越近的低頻悶震，撞擊瞬間劇震後衰減
-  const rumble = k < IMPACT ? Math.max(0, (k - 0.08) / (IMPACT - 0.08)) : 0
+  const rumble = k < HIT0 ? Math.max(0, (k - 0.08) / (HIT0 - 0.08)) : 0
   const hitShake = since > 0 ? Math.max(0, 1 - since / 0.36) ** 1.6 : 0
   const amp = rumble * (Math.floor(t / 420) % 3 === 0 ? 5 : 1.2) + hitShake * 26
   const sx = (Math.random() - 0.5) * amp, sy = (Math.random() - 0.5) * amp * 0.7
@@ -254,6 +298,7 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
   if (dof) ctx.filter = 'blur(2.2px)'
   ctx.drawImage(L.far, 0, 0)
   ctx.filter = 'none'
+  haze(ctx, w, h, 0.5)
   fog(ctx, w, h, h * 0.62, h * 0.14, 0.5, t)
   // 尾巴離開後：塵土深處，遠遠的巨獸只露出一點輪廓和白眼
   const K = k3()
@@ -267,24 +312,20 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
   if (dof) ctx.filter = 'blur(1px)'
   ctx.drawImage(L.mid, 0, 0)
   ctx.filter = 'none'
+  haze(ctx, w, h, 0.22)
   fog(ctx, w, h, h * 0.78, h * 0.12, 0.35, t)
-  // 前景：玩具舖（佔畫面中央）
-  const hx = w / 2, base = h * 0.95, hw = Math.min(w * (w < 700 ? 0.98 : 0.64), h * 1.08)
-  const house = houseFor(L, hw), hh = house.h
   // 撞擊前：屋簷落灰
-  if (k < IMPACT + 0.02 && k > 0.1) {
+  if (k < HIT0 + 0.02 && k > 0.1) {
     const rr = rng(Math.floor(t / 70))
     ctx.fillStyle = 'rgba(150,130,100,.55)'
     for (let i = 0; i < 26 * rumble; i++) { const x = hx - hw / 2 + rr() * hw, y = base - hh * (0.76 - rr() * 0.6) + ((t / 3) % 40); ctx.fillRect(x, y, 1.5, 2 + rr() * 3) }
   }
-  // 每一欄被掃到的時間：尾錘（最左端）通過那一欄的瞬間
-  const hitAt = (col: number) => { const cx = hx - hw / 2 + col * hw; let lo = IMPACT - 0.04, hi = GONE; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (tailTipX(m, w) < cx) lo = m; else hi = m } return hi }
   drawHouse(ctx, house, hx - hw / 2, base - hh, (col) => (k - hitAt(col)) / 0.5, h * 1.1, 1)
   // 巨尾：極近鏡頭，從右側畫面外砸進來
   if (K && k > IMPACT - 0.04 && k < GONE + 0.02) {
-    K.renderTail(w, h, closeTail(k), fireFlicker(t) * 1.1, Math.min(0.55, 760 / w))
+    K.renderTail(w, h, closeTail(k, w, h, hcy), fireFlicker(t) * 1.1, Math.min(0.55, 760 / w))
     // 動態模糊：沿運動方向拖出幾層殘影
-    const v = tailTipX(k - 0.006, w) - tailTipX(k, w)
+    const v = tailLeadX(k - 0.006, w, h, hcy) - tailLeadX(k, w, h, hcy)
     for (let i = 4; i >= 1; i--) { ctx.save(); ctx.globalAlpha = 0.16; if ('filter' in ctx) ctx.filter = 'blur(6px)'; ctx.drawImage(K.canvas, v * i * 0.45, 0, w, h); ctx.restore() }
     ctx.drawImage(K.canvas, 0, 0, w, h)
   }

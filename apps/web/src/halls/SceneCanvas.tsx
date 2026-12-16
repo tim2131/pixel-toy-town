@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Hall } from '@ptt/shared'
 import { INTRO_MS } from './scenes'
-import { kaijuRealHero, kaijuRealIntro, kaijuRealOutro, makeLayers, markReveal } from './kaijuReal'
+import { kaijuRealHero, kaijuRealIntro, kaijuRealOutro, makeLayers, markReveal, setKaijuDay } from './kaijuReal'
 import { createMecha } from './mechaArt'
 import { createSpace } from './spaceArt'
 import { createGacha } from './gachaArt'
@@ -24,6 +24,7 @@ function setup(c: HTMLCanvasElement, hall: Hall, cssW: number, cssH: number, mod
   c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr)
   c.style.imageRendering = 'auto'
   if (hall === 'kaiju') {
+    setKaijuDay(modePref.get() === 'day')
     const L = makeLayers(cssW, cssH, dpr)
     return {
       draw: (t, k = 0) => {

@@ -121,7 +121,7 @@ function shophouse(g: Ctx) {
 }
 
 export interface House { c: HTMLCanvasElement; w: number; h: number; chunks: Chunk[]; bits: Bit[]; puffs: Puff[] }
-interface Chunk { sx: number; sy: number; sw: number; sh: number; poly: number[]; vx: number; vy: number; vr: number; col: number; flip: number; heavy: number }
+interface Chunk { sx: number; sy: number; sw: number; sh: number; poly: number[]; vx: number; vy: number; vr: number; col: number; flip: number; heavy: number; solid: number }
 interface Bit { kind: 0 | 1 | 2 | 3; x: number; y: number; vx: number; vy: number; vr: number; s: number; col: number }
 interface Puff { col: number; x: number; y: number; vx: number; vy: number; r: number; dark: number }
 
@@ -138,11 +138,24 @@ export function makeHouse(w: number, dpr: number): House {
     const poly = pts.map((v) => (v * w) / DW)
     const xs = poly.filter((_, k) => k % 2 === 0), ys = poly.filter((_, k) => k % 2 === 1)
     const sx = Math.min(...xs), sy = Math.min(...ys)
-    chunks.push({ sx, sy, sw: Math.max(...xs) - sx, sh: Math.max(...ys) - sy, poly, vx: -(0.55 + rand() * 1.25), vy: -(0.1 + rand() * 0.7) * (1 - (j / ROWS) * 0.6), vr: (rand() - 0.5) * 9, col: (i + 0.5) / COLS, flip: 1 + rand() * 3.5, heavy: 0.7 + rand() * 0.8 })
+    chunks.push({ sx, sy, sw: Math.max(...xs) - sx, sh: Math.max(...ys) - sy, poly, vx: -(0.55 + rand() * 1.25), vy: -(0.1 + rand() * 0.7) * (1 - (j / ROWS) * 0.6), vr: (rand() - 0.5) * 9, col: (i + 0.5) / COLS, flip: 1 + rand() * 3.5, heavy: 0.7 + rand() * 0.8, solid: 1 })
   }
   for (let i = 0; i < COLS; i++) for (let j = 0; j < ROWS; j++) {
     const A = [gx(i, j), gy(i, j)], B = [gx(i + 1, j), gy(i + 1, j)], C = [gx(i + 1, j + 1), gy(i + 1, j + 1)], D = [gx(i, j + 1), gy(i, j + 1)]
     if (rand() < 0.5) { add([...A, ...B, ...C], i, j); add([...A, ...C, ...D], i, j) } else { add([...A, ...B, ...D], i, j); add([...B, ...C, ...D], i, j) }
+  }
+  // 每塊碎片實際有多少是房子（不是屋頂外的透明天空）：幾乎全透明的不畫，半透明的不描邊（白天才不會看到空中的三角線框）
+  const px = g.getImageData(0, 0, c.width, c.height).data
+  for (const ch of chunks) {
+    let n = 0, hit = 0
+    for (let a = 0.15; a < 1; a += 0.2) for (let b = 0.15; b < 1; b += 0.2) {
+      // 三角形內的取樣點：重心座標
+      if (a + b > 1) continue
+      const X = ch.poly[0] + (ch.poly[2] - ch.poly[0]) * a + (ch.poly[4] - ch.poly[0]) * b, Y = ch.poly[1] + (ch.poly[3] - ch.poly[1]) * a + (ch.poly[5] - ch.poly[1]) * b
+      const ix = Math.min(c.width - 1, Math.max(0, Math.round(X * dpr))), iy = Math.min(c.height - 1, Math.max(0, Math.round(Y * dpr)))
+      n++; if (px[(iy * c.width + ix) * 4 + 3] > 128) hit++
+    }
+    ch.solid = n ? hit / n : 1
   }
   // 木條、瓦片、玻璃、木屑：數量加倍，大小差很多
   for (let i = 0; i < 340; i++) bits.push({ kind: (i % 7 === 0 ? 2 : i % 5 === 0 ? 3 : i % 2) as 0 | 1 | 2 | 3, x: rand(), y: rand() * 0.95, vx: -(0.4 + rand() * 1.8), vy: -(0.15 + rand() * 1.1), vr: (rand() - 0.5) * 18, s: 0.25 + rand() * 1.1, col: rand() })
@@ -160,17 +173,27 @@ const pathPoly = (ctx: Ctx, poly: number[], ox: number, oy: number) => { ctx.beg
  */
 export function drawHouse(ctx: Ctx, H: House, x: number, y: number, hit: (col: number) => number, gh: number, dir = -1) {
   const q = H.c.width / H.w
+  // 還沒被碰到的部分：合成一個路徑一次畫完（各塊分開裁切會在接縫露出細細的亮線）
+  ctx.save(); ctx.beginPath()
+  let intact = 0
+  for (const ch of H.chunks) {
+    if (hit(ch.col) > 0) continue
+    intact++; ctx.moveTo(x + ch.poly[0], y + ch.poly[1]); for (let k = 2; k < ch.poly.length; k += 2) ctx.lineTo(x + ch.poly[k], y + ch.poly[k + 1]); ctx.closePath()
+  }
+  if (intact) { ctx.clip(); ctx.drawImage(H.c, 0, 0, H.c.width, H.c.height, x, y, H.w, H.h) }
+  ctx.restore()
   for (const ch of H.chunks) {
     const p = hit(ch.col)
+    if (p <= -0.05) continue
+    if (ch.solid < 0.5) continue
     ctx.save()
     if (p <= 0) {
-      // 快被打到：先裂開、微微錯位（-0.08～0）
-      const pre = p > -0.08 ? 1 + p / 0.08 : 0
-      const jx = pre ? (Math.sin(ch.vr * 37) * 3 + dir * 4) * pre : 0, jy = pre ? Math.cos(ch.vr * 53) * 2 * pre : 0
+      // 快被打到：牆面先被震得微微錯位（-0.05～0）
+      const pre = p > -0.05 ? 1 + p / 0.05 : 0
+      const jx = pre ? (Math.sin(ch.vr * 37) * 1.2 + dir * 1.5) * pre : 0, jy = pre ? Math.cos(ch.vr * 53) * 1 * pre : 0
       pathPoly(ctx, ch.poly, x + jx, y + jy); ctx.save(); ctx.clip()
       ctx.drawImage(H.c, ch.sx * q, ch.sy * q, Math.max(1, ch.sw * q), Math.max(1, ch.sh * q), x + ch.sx + jx, y + ch.sy + jy, ch.sw, ch.sh)
       ctx.restore()
-      if (pre > 0) { ctx.strokeStyle = `rgba(8,5,3,${0.85 * pre})`; ctx.lineWidth = 1.4; pathPoly(ctx, ch.poly, x + jx, y + jy); ctx.stroke() }
     } else {
       const cx = x + ch.sx + ch.sw / 2, cy = y + ch.sy + ch.sh / 2
       // 一出手就很快（爆開），之後被空氣拖慢，重的先掉
@@ -178,13 +201,14 @@ export function drawHouse(ctx: Ctx, H: House, x: number, y: number, hit: (col: n
       const dx = -dir * ch.vx * H.w * 0.85 * e, dy = ch.vy * H.h * 0.55 * e + gh * 1.6 * ch.heavy * p * p
       ctx.translate(cx + dx, cy + dy); ctx.rotate(-dir * ch.vr * p)
       ctx.scale(0.35 + 0.65 * Math.abs(Math.cos(ch.flip * p)), 1) // 翻滾（看起來有厚度在轉）
-      ctx.globalAlpha = p < 0.55 ? 1 : Math.max(0, 1 - (p - 0.55) / 0.45)
+      ctx.globalAlpha = p < 0.35 ? 1 : Math.max(0, 1 - (p - 0.35) / 0.4)
       pathPoly(ctx, ch.poly, x - cx, y - cy); ctx.save(); ctx.clip()
       ctx.drawImage(H.c, ch.sx * q, ch.sy * q, Math.max(1, ch.sw * q), Math.max(1, ch.sh * q), x + ch.sx - cx, y + ch.sy - cy, ch.sw, ch.sh)
       // 翻到背面時變暗（木頭斷面、牆的背面）
-      ctx.fillStyle = `rgba(20,12,6,${0.55 * (1 - Math.abs(Math.cos(ch.flip * p)))})`; ctx.fillRect(x + ch.sx - cx, y + ch.sy - cy, ch.sw, ch.sh)
+      ctx.fillStyle = `rgba(20,12,6,${0.3 * (1 - Math.abs(Math.cos(ch.flip * p)))})`; ctx.fillRect(x + ch.sx - cx, y + ch.sy - cy, ch.sw, ch.sh)
       ctx.restore()
-      // 斷面：暗色裂縫線＋淡色碎裂邊
+      // 斷面：暗色裂縫線＋淡色碎裂邊（只畫實心的碎片）
+      if (ch.solid < 0.7) { ctx.restore(); continue }
       ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(6,4,2,.7)'; pathPoly(ctx, ch.poly, x - cx, y - cy); ctx.stroke()
       ctx.lineWidth = 0.7; ctx.strokeStyle = 'rgba(235,205,160,.22)'; pathPoly(ctx, ch.poly, x - cx + 0.8, y - cy + 0.8); ctx.stroke()
     }
