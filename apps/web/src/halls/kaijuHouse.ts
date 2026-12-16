@@ -120,49 +120,73 @@ function shophouse(g: Ctx) {
   for (let i = 0; i < 1600; i++) { g.fillStyle = rand() < 0.5 ? 'rgba(0,0,0,.18)' : 'rgba(255,235,200,.06)'; g.fillRect(-20 + rand() * 640, rand() * 470, 1.5, 1.5) }
 }
 
-export interface House { c: HTMLCanvasElement; w: number; h: number; chunks: Chunk[]; bits: Bit[] }
-interface Chunk { sx: number; sy: number; sw: number; sh: number; poly: number[]; vx: number; vy: number; vr: number; col: number }
-interface Bit { kind: 0 | 1 | 2; x: number; y: number; vx: number; vy: number; vr: number; s: number; col: number }
+export interface House { c: HTMLCanvasElement; w: number; h: number; chunks: Chunk[]; bits: Bit[]; puffs: Puff[] }
+interface Chunk { sx: number; sy: number; sw: number; sh: number; poly: number[]; vx: number; vy: number; vr: number; col: number; flip: number; heavy: number }
+interface Bit { kind: 0 | 1 | 2 | 3; x: number; y: number; vx: number; vy: number; vr: number; s: number; col: number }
+interface Puff { col: number; x: number; y: number; vx: number; vy: number; r: number; dark: number }
 
 /** w：房子（含屋簷）在畫面上的寬度（CSS px）。依螢幕像素比畫一張高解析度圖並預先切好碎塊。 */
 export function makeHouse(w: number, dpr: number): House {
   const h = (w * DH) / DW, q = (w / DW) * dpr
   const c = document.createElement('canvas'); c.width = Math.round(w * dpr); c.height = Math.round(h * dpr)
   const g = c.getContext('2d')!; g.scale(q, q); shophouse(g)
-  const rand = rng(77), COLS = 8, ROWS = 6, chunks: Chunk[] = [], bits: Bit[] = []
-  // 不規則的格點（每個交點隨機偏移），切成四邊形碎塊
-  const gx = (i: number, j: number) => (i / COLS) * DW + (i > 0 && i < COLS ? (rng(i * 31 + j * 7)() - 0.5) * 50 : 0)
-  const gy = (i: number, j: number) => (j / ROWS) * DH + (j > 0 && j < ROWS ? (rng(i * 13 + j * 29)() - 0.5) * 40 : 0)
-  for (let i = 0; i < COLS; i++) for (let j = 0; j < ROWS; j++) {
-    const poly = [gx(i, j), gy(i, j), gx(i + 1, j), gy(i + 1, j), gx(i + 1, j + 1), gy(i + 1, j + 1), gx(i, j + 1), gy(i, j + 1)].map((v) => (v * w) / DW)
+  const rand = rng(77), COLS = 12, ROWS = 9, chunks: Chunk[] = [], bits: Bit[] = [], puffs: Puff[] = []
+  // 不規則的格點（每個交點隨機偏移），每格再沿隨機對角線切成兩塊三角形 → 兩百多塊大小不一的碎片
+  const gx = (i: number, j: number) => (i / COLS) * DW + (i > 0 && i < COLS ? (rng(i * 31 + j * 7)() - 0.5) * 38 : 0)
+  const gy = (i: number, j: number) => (j / ROWS) * DH + (j > 0 && j < ROWS ? (rng(i * 13 + j * 29)() - 0.5) * 30 : 0)
+  const add = (pts: number[], i: number, j: number) => {
+    const poly = pts.map((v) => (v * w) / DW)
     const xs = poly.filter((_, k) => k % 2 === 0), ys = poly.filter((_, k) => k % 2 === 1)
     const sx = Math.min(...xs), sy = Math.min(...ys)
-    chunks.push({ sx, sy, sw: Math.max(...xs) - sx, sh: Math.max(...ys) - sy, poly, vx: -(0.7 + rand() * 0.9), vy: -(0.15 + rand() * 0.55) * (1 - j / ROWS * 0.6), vr: (rand() - 0.5) * 7, col: (i + 0.5) / COLS })
+    chunks.push({ sx, sy, sw: Math.max(...xs) - sx, sh: Math.max(...ys) - sy, poly, vx: -(0.55 + rand() * 1.25), vy: -(0.1 + rand() * 0.7) * (1 - (j / ROWS) * 0.6), vr: (rand() - 0.5) * 9, col: (i + 0.5) / COLS, flip: 1 + rand() * 3.5, heavy: 0.7 + rand() * 0.8 })
   }
-  for (let i = 0; i < 110; i++) bits.push({ kind: (i % 5 === 0 ? 2 : i % 2) as 0 | 1 | 2, x: rand(), y: rand() * 0.95, vx: -(0.5 + rand() * 1.3), vy: -(0.2 + rand() * 0.8), vr: (rand() - 0.5) * 14, s: 0.4 + rand() * 0.9, col: rand() })
-  return { c, w, h, chunks, bits }
+  for (let i = 0; i < COLS; i++) for (let j = 0; j < ROWS; j++) {
+    const A = [gx(i, j), gy(i, j)], B = [gx(i + 1, j), gy(i + 1, j)], C = [gx(i + 1, j + 1), gy(i + 1, j + 1)], D = [gx(i, j + 1), gy(i, j + 1)]
+    if (rand() < 0.5) { add([...A, ...B, ...C], i, j); add([...A, ...C, ...D], i, j) } else { add([...A, ...B, ...D], i, j); add([...B, ...C, ...D], i, j) }
+  }
+  // 木條、瓦片、玻璃、木屑：數量加倍，大小差很多
+  for (let i = 0; i < 340; i++) bits.push({ kind: (i % 7 === 0 ? 2 : i % 5 === 0 ? 3 : i % 2) as 0 | 1 | 2 | 3, x: rand(), y: rand() * 0.95, vx: -(0.4 + rand() * 1.8), vy: -(0.15 + rand() * 1.1), vr: (rand() - 0.5) * 18, s: 0.25 + rand() * 1.1, col: rand() })
+  // 每一欄被打到時炸開的一團團塵土
+  for (let i = 0; i < 70; i++) { const col = rand(); puffs.push({ col, x: Math.min(1, Math.max(0, col + (rand() - 0.5) * 0.12)), y: 0.25 + rand() * 0.75, vx: -(0.15 + rand() * 0.9), vy: -(0.1 + rand() * 0.5), r: 0.08 + rand() * 0.16, dark: rand() }) }
+  return { c, w, h, chunks, bits, puffs }
 }
+
+const pathPoly = (ctx: Ctx, poly: number[], ox: number, oy: number) => { ctx.beginPath(); ctx.moveTo(poly[0] + ox, poly[1] + oy); for (let k = 2; k < poly.length; k += 2) ctx.lineTo(poly[k] + ox, poly[k + 1] + oy); ctx.closePath() }
 
 /**
  * 畫房子：hit(col) 回傳這一欄被尾巴掃到後經過的秒數比例（<0 表示還沒掃到）。
  * x, y 是房子左上角（CSS px），gh 是重力（每單位時間平方的下墜距離）。
+ * 被掃到前一瞬間牆面先龜裂、整片往內凹；被掃到後碎片翻滾飛出（有斷面亮邊與裂縫暗線），塵土一團團炸開。
  */
 export function drawHouse(ctx: Ctx, H: House, x: number, y: number, hit: (col: number) => number, gh: number, dir = -1) {
   const q = H.c.width / H.w
-  // 先畫已經被掃平剩下的殘根（地面以上 12% 的騎樓柱斷口）
   for (const ch of H.chunks) {
     const p = hit(ch.col)
     ctx.save()
     if (p <= 0) {
-      ctx.beginPath(); ctx.moveTo(x + ch.poly[0], y + ch.poly[1]); for (let k = 2; k < 8; k += 2) ctx.lineTo(x + ch.poly[k], y + ch.poly[k + 1]); ctx.closePath(); ctx.clip()
-      ctx.drawImage(H.c, ch.sx * q, ch.sy * q, Math.max(1, ch.sw * q), Math.max(1, ch.sh * q), x + ch.sx, y + ch.sy, ch.sw, ch.sh)
+      // 快被打到：先裂開、微微錯位（-0.08～0）
+      const pre = p > -0.08 ? 1 + p / 0.08 : 0
+      const jx = pre ? (Math.sin(ch.vr * 37) * 3 + dir * 4) * pre : 0, jy = pre ? Math.cos(ch.vr * 53) * 2 * pre : 0
+      pathPoly(ctx, ch.poly, x + jx, y + jy); ctx.save(); ctx.clip()
+      ctx.drawImage(H.c, ch.sx * q, ch.sy * q, Math.max(1, ch.sw * q), Math.max(1, ch.sh * q), x + ch.sx + jx, y + ch.sy + jy, ch.sw, ch.sh)
+      ctx.restore()
+      if (pre > 0) { ctx.strokeStyle = `rgba(8,5,3,${0.85 * pre})`; ctx.lineWidth = 1.4; pathPoly(ctx, ch.poly, x + jx, y + jy); ctx.stroke() }
     } else {
       const cx = x + ch.sx + ch.sw / 2, cy = y + ch.sy + ch.sh / 2
-      const dx = -dir * ch.vx * H.w * 1.6 * p, dy = ch.vy * H.h * 1.4 * p + gh * p * p
+      // 一出手就很快（爆開），之後被空氣拖慢，重的先掉
+      const e = 1 - Math.pow(1 - Math.min(1, p * 1.4), 2.2)
+      const dx = -dir * ch.vx * H.w * 0.85 * e, dy = ch.vy * H.h * 0.55 * e + gh * 1.6 * ch.heavy * p * p
       ctx.translate(cx + dx, cy + dy); ctx.rotate(-dir * ch.vr * p)
-      ctx.beginPath(); ctx.moveTo(ch.poly[0] + x - cx, ch.poly[1] + y - cy); for (let k = 2; k < 8; k += 2) ctx.lineTo(ch.poly[k] + x - cx, ch.poly[k + 1] + y - cy); ctx.closePath(); ctx.clip()
-      ctx.globalAlpha = Math.max(0, 1 - p * 0.6)
+      ctx.scale(0.35 + 0.65 * Math.abs(Math.cos(ch.flip * p)), 1) // 翻滾（看起來有厚度在轉）
+      ctx.globalAlpha = p < 0.55 ? 1 : Math.max(0, 1 - (p - 0.55) / 0.45)
+      pathPoly(ctx, ch.poly, x - cx, y - cy); ctx.save(); ctx.clip()
       ctx.drawImage(H.c, ch.sx * q, ch.sy * q, Math.max(1, ch.sw * q), Math.max(1, ch.sh * q), x + ch.sx - cx, y + ch.sy - cy, ch.sw, ch.sh)
+      // 翻到背面時變暗（木頭斷面、牆的背面）
+      ctx.fillStyle = `rgba(20,12,6,${0.55 * (1 - Math.abs(Math.cos(ch.flip * p)))})`; ctx.fillRect(x + ch.sx - cx, y + ch.sy - cy, ch.sw, ch.sh)
+      ctx.restore()
+      // 斷面：暗色裂縫線＋淡色碎裂邊
+      ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(6,4,2,.7)'; pathPoly(ctx, ch.poly, x - cx, y - cy); ctx.stroke()
+      ctx.lineWidth = 0.7; ctx.strokeStyle = 'rgba(235,205,160,.22)'; pathPoly(ctx, ch.poly, x - cx + 0.8, y - cy + 0.8); ctx.stroke()
     }
     ctx.restore()
   }
@@ -172,16 +196,46 @@ export function drawHouse(ctx: Ctx, H: House, x: number, y: number, hit: (col: n
     ctx.save(); ctx.beginPath(); ctx.moveTo(x, y + H.h); for (let i = 0; i <= 16; i++) ctx.lineTo(x + (i / 16) * H.w, y + H.h - stub * (0.4 + ((i * 7) % 5) / 6)); ctx.lineTo(x + H.w, y + H.h); ctx.closePath(); ctx.clip()
     ctx.drawImage(H.c, 0, 0, H.c.width, H.c.height, x, y, H.w, H.h); ctx.fillStyle = 'rgba(10,6,4,.45)'; ctx.fillRect(x, y + H.h - stub, H.w, stub); ctx.restore()
   }
-  // 木板、瓦片、玻璃碎片
+  // 木條、瓦片、玻璃、木屑（快的拉出動態模糊）
   for (const b of H.bits) {
     const p = hit(b.col)
     if (p <= 0) continue
-    const bx = x + b.x * H.w - dir * b.vx * H.w * 1.8 * p, by = y + b.y * H.h + b.vy * H.h * 1.5 * p + gh * 1.2 * p * p
-    ctx.save(); ctx.translate(bx, by); ctx.rotate(b.vr * p); ctx.globalAlpha = Math.max(0, 1 - p * 0.7)
-    const s = b.s * H.w * 0.03
-    if (b.kind === 0) { ctx.fillStyle = '#5a4330'; ctx.fillRect(-s * 2, -s * 0.25, s * 4, s * 0.5); ctx.fillStyle = 'rgba(255,230,190,.2)'; ctx.fillRect(-s * 2, -s * 0.25, s * 4, 1) }
+    const e = 1 - Math.pow(1 - Math.min(1, p * 1.3), 2)
+    const bx = x + b.x * H.w - dir * b.vx * H.w * 1.1 * e, by = y + b.y * H.h + b.vy * H.h * 0.6 * e + gh * 1.8 * p * p
+    const s = b.s * H.w * 0.026
+    ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p * 0.8)
+    ctx.translate(bx, by); ctx.rotate(b.vr * p)
+    if (b.kind === 0) { ctx.fillStyle = '#5a4330'; ctx.fillRect(-s * 2, -s * 0.25, s * 4, s * 0.5); ctx.fillStyle = 'rgba(255,230,190,.25)'; ctx.fillRect(-s * 2, -s * 0.25, s * 4, 1) }
     else if (b.kind === 1) { ctx.fillStyle = '#26221f'; ctx.beginPath(); ctx.ellipse(0, 0, s * 0.9, s * 0.5, 0, Math.PI, 0); ctx.fill() }
-    else { ctx.fillStyle = 'rgba(230,240,245,.75)'; ctx.beginPath(); ctx.moveTo(0, -s * 0.7); ctx.lineTo(s * 0.4, s * 0.5); ctx.lineTo(-s * 0.3, s * 0.3); ctx.closePath(); ctx.fill() }
+    else if (b.kind === 2) { ctx.fillStyle = 'rgba(200,210,214,.45)'; ctx.beginPath(); ctx.moveTo(0, -s * 0.7); ctx.lineTo(s * 0.4, s * 0.5); ctx.lineTo(-s * 0.3, s * 0.3); ctx.closePath(); ctx.fill() }
+    else { ctx.fillStyle = '#7a6048'; ctx.fillRect(-s * 0.3, -s * 0.15, s * 0.6, s * 0.3) }
     ctx.restore()
   }
+}
+
+/** 每一欄被打到的瞬間炸開的塵土團（畫在碎片前面，越滾越大、越淡），再加一陣細碎的灰點噴出去 */
+export function drawHouseDust(ctx: Ctx, H: House, x: number, y: number, hit: (col: number) => number, dir = -1) {
+  for (const f of H.puffs) {
+    const p = hit(f.col)
+    if (p <= 0 || p > 1.6) continue
+    const e = 1 - Math.pow(1 - Math.min(1, p / 1.2), 2.5)
+    const cx = x + f.x * H.w - dir * f.vx * H.w * 0.9 * e, cy = y + f.y * H.h + f.vy * H.h * 0.8 * e
+    const r = H.w * f.r * (0.35 + e * 1.6)
+    const a = (p < 0.08 ? p / 0.08 : 1) * Math.max(0, 1 - p / 1.6) * 0.75
+    const c0 = f.dark > 0.5 ? '96,80,62' : '150,132,108'
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
+    g.addColorStop(0, `rgba(${c0},${a})`); g.addColorStop(0.55, `rgba(${c0},${a * 0.5})`); g.addColorStop(1, `rgba(${c0},0)`)
+    ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
+  }
+  // 細灰點：被打到的那一刻像霰彈一樣噴出
+  const rr = rng(9)
+  ctx.fillStyle = 'rgba(60,46,34,.8)'
+  for (let i = 0; i < 260; i++) {
+    const col = rr(), p = hit(col), vx = 0.6 + rr() * 2.2, vy = -(rr() * 1.2), y0 = rr()
+    if (p <= 0 || p > 0.9) { rr(); continue }
+    const sz = 0.8 + rr() * 2.2
+    ctx.globalAlpha = Math.max(0, 1 - p / 0.9)
+    ctx.fillRect(x + col * H.w - dir * vx * H.w * p, y + y0 * H.h + vy * H.h * p + H.h * 1.2 * p * p, sz, sz)
+  }
+  ctx.globalAlpha = 1
 }

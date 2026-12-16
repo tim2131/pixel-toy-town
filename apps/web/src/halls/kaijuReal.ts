@@ -2,7 +2,7 @@
 // 巨獸為原創的「荒頸獸 RUDO」（以粗脖巨蜥為原型的雙足巨獸），不使用任何既有作品角色
 import { rng } from '../pixel/grid'
 import { buildCity, type Fire } from './kaijuCity'
-import { drawHouse, makeHouse, type House } from './kaijuHouse'
+import { drawHouse, drawHouseDust, makeHouse, type House } from './kaijuHouse'
 import { createKaiju3D, tailChain, type Kaiju3D } from './kaijuGL'
 import { drawTailStrips, TAIL_PIVOT_PT, TAIL_SEGS, tailSpan, drawKaijuBody, drawKaijuGlow, drawTailCloseup, idlePose, makeKaijuArt, type KaijuArt } from './kaijuPaint'
 
@@ -288,15 +288,25 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
     for (let i = 4; i >= 1; i--) { ctx.save(); ctx.globalAlpha = 0.16; if ('filter' in ctx) ctx.filter = 'blur(6px)'; ctx.drawImage(K.canvas, v * i * 0.45, 0, w, h); ctx.restore() }
     ctx.drawImage(K.canvas, 0, 0, w, h)
   }
+  // 每一欄被打到時炸開的塵土團與噴出的細灰（蓋在尾巴與碎片前面）
+  drawHouseDust(ctx, house, hx - hw / 2, base - hh, (col) => (k - hitAt(col)) / 0.5, 1)
+  // 地面衝擊波：一道貼地的塵浪沿著尾巴掃過的方向滾過去
+  if (since > 0 && since < 0.5) {
+    const wv = clamp01(since / 0.32), fx = -w * 0.1 + wv * w * 1.25, a = 0.7 * (1 - clamp01((since - 0.2) / 0.3))
+    const g = ctx.createRadialGradient(fx, base, 0, fx, base, h * 0.42)
+    g.addColorStop(0, `rgba(120,102,80,${a})`); g.addColorStop(0.6, `rgba(110,92,72,${a * 0.45})`); g.addColorStop(1, 'rgba(110,92,72,0)')
+    ctx.save(); ctx.scale(1, 0.45); ctx.translate(0, base / 0.45 - base); ctx.fillStyle = g; ctx.fillRect(fx - h * 0.42, base - h * 0.42, h * 0.84, h * 0.84); ctx.restore()
+    ctx.fillStyle = `rgba(110,92,72,${a * 0.6})`; ctx.fillRect(0, base - h * 0.05, fx, h * 0.1)
+  }
   // 塵土：撞擊點炸開，往兩側翻滾擴散，慢慢遮住整個畫面再散去
   if (since > 0) {
     const p = clamp01(since / 0.6)
-    for (let i = 0; i < 16; i++) {
-      const cx = hx + (i - 7.5) * hw * 0.11 - p * w * 0.08 * ((i % 3) - 1), cy = base - hh * (0.15 + (i % 4) * 0.1) - p * hh * 0.35
-      const r = hh * (0.18 + p * 0.85) * (0.7 + (i % 3) * 0.18)
-      const fade = since < 0.45 ? 1 : Math.max(0, 1 - (since - 0.45) / 0.2)
+    for (let i = 0; i < 22; i++) {
+      const cx = hx + (i - 10.5) * hw * 0.085 - p * w * 0.1 * ((i % 3) - 1) + p * w * 0.06, cy = base - hh * (0.12 + (i % 4) * 0.12) - p * hh * 0.45
+      const r = hh * (0.2 + p * 1.0) * (0.7 + (i % 3) * 0.2)
+      const fade = since < 0.5 ? 1 : Math.max(0, 1 - (since - 0.5) / 0.25)
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
-      g.addColorStop(0, `rgba(118,100,80,${0.62 * fade})`); g.addColorStop(0.6, `rgba(100,84,66,${0.3 * fade})`); g.addColorStop(1, 'rgba(100,84,66,0)')
+      g.addColorStop(0, `rgba(118,100,80,${0.75 * fade})`); g.addColorStop(0.6, `rgba(100,84,66,${0.38 * fade})`); g.addColorStop(1, 'rgba(100,84,66,0)')
       ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
     }
   }
