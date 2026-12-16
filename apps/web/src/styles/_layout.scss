@@ -48,6 +48,12 @@ main { flex: 1; outline: none; }
 
 @media (max-width: 1100px) { .hud-sale { display: none; } }
 @media (max-width: 960px) { .hud-nav .hud-link[href='/shop'] { display: none; } }
+// 平板直式（768～1023）：導覽列＋搜尋框＋工具列放不下，搜尋改成按鈕（點了在下方展開）
+@media (min-width: 768px) and (max-width: 1023px) {
+  .hud-search { display: none; }
+  .hud-search-btn { display: grid; }
+  .hud-tools { margin-left: auto; }
+}
 @media (max-width: 767px) {
   .hud-nav, .hud-search { display: none; }
   .hud-search-btn { display: grid; }
