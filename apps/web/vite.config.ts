@@ -11,5 +11,18 @@ export default defineConfig({
     watch: process.env.DOCKER_POLL ? { usePolling: true, interval: 300 } : undefined,
   },
   css: { preprocessorOptions: { scss: { quietDeps: true, silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'mixed-decls', 'if-function'] } } },
-  build: { chunkSizeWarningLimit: 900 },
+  build: {
+    rollupOptions: {
+      output: {
+        // 第三方套件獨立成檔：網站更新時瀏覽器不用重新下載 React／驗證函式庫（長期快取）
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (/[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react'
+          if (/[\\/]react-router/.test(id)) return 'router'
+          if (/[\\/]zod[\\/]/.test(id)) return 'zod'
+          return 'vendor'
+        },
+      },
+    },
+  },
 })
