@@ -176,3 +176,26 @@ describe('安全標頭', () => {
     expect(r.body.error.code).toBe('NOT_FOUND')
   })
 })
+
+describe('圖片上傳', () => {
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4a00000000049454e44ae426082', 'hex')
+  const up = (c: Awaited<ReturnType<typeof client>>, buf: Buffer, type: string) => c.agent.post('/api/admin/images').set('x-csrf-token', c.csrf).set('content-type', type).send(buf)
+
+  it('只收真的圖片：看檔案內容，不看副檔名或宣稱的類型', async () => {
+    const admin = await client('admin')
+    const r = await up(admin, png, 'image/png').expect(201)
+    const img = await admin.get(r.body.url.replace('/api', '')).expect(200)
+    expect(img.headers['content-type']).toBe('image/png')
+    expect(img.headers['x-content-type-options']).toBe('nosniff')
+    await up(admin, Buffer.from('<svg onload=alert(1)></svg>'), 'image/png').expect(400)
+    await up(admin, Buffer.from('<html><script>alert(1)</script></html>'), 'image/jpeg').expect(400)
+    await up(admin, Buffer.from('<svg></svg>'), 'image/svg+xml').expect(400)
+  })
+
+  it('一般會員不能上傳；別人沙盒的圖片拿不到', async () => {
+    const admin = await client('admin'), m = await client('member')
+    await up(m, png, 'image/png').expect(403)
+    const r = await up(admin, png, 'image/png').expect(201)
+    await m.get(r.body.url.replace('/api', '')).expect(404)
+  })
+})
