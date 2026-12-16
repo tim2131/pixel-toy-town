@@ -71,6 +71,7 @@ CREATE TABLE products (
   description VARCHAR(800) NOT NULL DEFAULT '',
   stats JSON NULL,
   specs JSON NULL,
+  custom_specs JSON NULL,
   art JSON NULL,
   status VARCHAR(8) NOT NULL DEFAULT 'active',
   release_at DATE NULL,
@@ -82,6 +83,20 @@ CREATE TABLE products (
   KEY idx_products_type (sandbox_id, type),
   KEY idx_products_release (sandbox_id, release_at),
   CONSTRAINT fk_products_sandbox FOREIGN KEY (sandbox_id) REFERENCES sandboxes (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 商品類型：後台可新增；fields 決定上架表單的專屬欄位，presets 為預設購買選項
+CREATE TABLE product_types (
+  sandbox_id CHAR(22) NOT NULL,
+  code VARCHAR(16) NOT NULL,
+  name VARCHAR(12) NOT NULL,
+  family VARCHAR(8) NOT NULL DEFAULT 'toy',
+  fields JSON NULL,
+  presets JSON NULL,
+  note VARCHAR(200) NOT NULL DEFAULT '',
+  sort INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (sandbox_id, code),
+  CONSTRAINT fk_types_sandbox FOREIGN KEY (sandbox_id) REFERENCES sandboxes (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 購買選項（例如 GK：白模／代工塗裝；景品：全新／盒損；盲盒：單抽／整盒），各自有加價與庫存

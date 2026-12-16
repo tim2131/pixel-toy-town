@@ -84,47 +84,56 @@ export type KujiStatus = keyof typeof KUJI_STATUS
 export const DRAW_COUNTS = [1, 3, 5, 10] as const
 export const PRIZE_STATUS = { kept: '在賞品櫃', requested: '已申請出貨', shipped: '已出貨' } as const
 
-/* ------------------------------------------------------------ 商品類型：決定後台表單的專屬欄位與預設購買選項 */
-export const PRODUCT_TYPES = {
-  figure: 'PVC 完成品', gk: 'GK 樹脂套件', prize: '景品', kit: '組裝模型', sofubi: '軟膠', diecast: '合金',
-  blindbox: '盲盒／扭蛋', plush: '絨毛玩偶', scene: '場景配件', goods: '周邊小物',
-} as const
-export type ProductType = keyof typeof PRODUCT_TYPES
-export const TYPE_KEYS = Object.keys(PRODUCT_TYPES) as [ProductType, ...ProductType[]]
+/* ------------------------------------------------------------ 商品類型：存在資料庫、後台可新增與編輯；這裡是開站預設的類型
+ * 每個類型有：大分類、專屬欄位（決定上架表單與商品頁規格表）、預設購買選項、購買前提醒 */
+export const TYPE_FAMILIES = { toy: '玩具模型', life: '生活周邊', other: '其他' } as const
+export type TypeFamily = keyof typeof TYPE_FAMILIES
+export type ProductType = string
 export interface SpecField { key: string; label: string; kind: 'text' | 'number' | 'select' | 'bool'; options?: string[]; hint?: string; unit?: string }
-/** 各類型專屬規格欄位（商品頁顯示為規格表） */
-export const TYPE_SPECS: Record<ProductType, SpecField[]> = {
-  figure: [{ key: 'scale', label: '比例', kind: 'text', hint: '例如 1/7、無比例' }, { key: 'height', label: '高度', kind: 'number', unit: 'cm' }, { key: 'maker', label: '製造商', kind: 'text' }],
-  gk: [{ key: 'scale', label: '比例', kind: 'text', hint: '例如 1/350' }, { key: 'sculptor', label: '原型師', kind: 'text' }, { key: 'parts', label: '零件數', kind: 'number', unit: '件' },
-    { key: 'paint', label: '塗裝狀態', kind: 'select', options: ['白模（未塗裝）', '已塗裝完成品'] }, { key: 'resin', label: '材質', kind: 'select', options: ['樹脂（Resin）', '軟膠樹脂', '3D 列印光固化'] }],
-  prize: [{ key: 'line', label: '景品系列', kind: 'text', hint: '例如：夜市景品第 3 彈' }, { key: 'height', label: '高度', kind: 'number', unit: 'cm' },
-    { key: 'box', label: '盒況說明', kind: 'select', options: ['全新未拆', '外盒小壓痕', '盒損（內容物完好）'] }],
-  kit: [{ key: 'scale', label: '比例', kind: 'select', options: ['1/144', '1/100', '1/72', '1/60', '無比例'] }, { key: 'grade', label: '難度', kind: 'select', options: ['入門', '中階', '進階'] },
-    { key: 'parts', label: '零件數', kind: 'number', unit: '件' }, { key: 'glue', label: '需要膠水', kind: 'bool' }],
-  sofubi: [{ key: 'height', label: '高度', kind: 'number', unit: 'cm' }, { key: 'joints', label: '可動部位', kind: 'text', hint: '例如：頭、雙手、尾巴' }, { key: 'glow', label: '夜光件', kind: 'bool' }],
-  diecast: [{ key: 'scale', label: '比例', kind: 'text' }, { key: 'weight', label: '重量', kind: 'number', unit: 'g' }, { key: 'height', label: '高度', kind: 'number', unit: 'cm' }],
-  blindbox: [{ key: 'kinds', label: '全套款數', kind: 'number', unit: '款' }, { key: 'secret', label: '隱藏款', kind: 'text', hint: '例如：1 款（夜光）' },
-    { key: 'odds', label: '隱藏款機率', kind: 'text', hint: '例如 1/48' }, { key: 'perBox', label: '一盒入數', kind: 'number', unit: '入' }],
-  plush: [{ key: 'size', label: '尺寸', kind: 'text' }, { key: 'washable', label: '可水洗', kind: 'bool' }, { key: 'fill', label: '填充物', kind: 'text', hint: '例如 PP 棉' }],
-  scene: [{ key: 'scale', label: '適用比例', kind: 'text' }, { key: 'pieces', label: '件數', kind: 'number', unit: '件' }],
-  goods: [{ key: 'size', label: '尺寸', kind: 'text' }],
-}
-export interface OptionInput { id?: number; label: string; priceDelta: number; stock: number }
-/** 各類型預設購買選項（後台一鍵帶入再修改） */
-export const TYPE_OPTION_PRESETS: Partial<Record<ProductType, { label: string; priceDelta: number }[]>> = {
-  gk: [{ label: '白模（未塗裝）', priceDelta: 0 }, { label: '代工塗裝', priceDelta: 1200 }],
-  prize: [{ label: '全新未拆', priceDelta: 0 }, { label: '盒損（內容物完好）', priceDelta: -150 }],
-  blindbox: [{ label: '單抽 1 盒', priceDelta: 0 }, { label: '整盒（不重複全套）', priceDelta: 0 }],
-  plush: [{ label: 'S（20 cm）', priceDelta: 0 }, { label: 'M（35 cm）', priceDelta: 300 }, { label: 'L（60 cm）', priceDelta: 800 }],
-  figure: [{ label: '一般版', priceDelta: 0 }, { label: '限定版（附特典）', priceDelta: 500 }],
-  sofubi: [{ label: '標準配色', priceDelta: 0 }, { label: '夜光限定色', priceDelta: 400 }],
-}
-/** 類型提醒：GK、景品要讓客人買之前就知道 */
-export const TYPE_NOTE: Partial<Record<ProductType, string>> = {
-  gk: 'GK 為樹脂組裝套件，白模版需自行打磨、組裝與上色，適合有經驗的玩家。',
-  prize: '景品為遊樂場夾娃娃機等通路的獎品版本，非一般零售版，盒況請以選項說明為準。',
-  blindbox: '盲盒單抽不能指定款式；整盒為全套不重複。',
-}
+export interface TypeDef { code: string; name: string; family: TypeFamily; fields: SpecField[]; presets: { label: string; priceDelta: number }[]; note: string; count?: number }
+const F = (key: string, label: string, kind: SpecField['kind'] = 'text', extra: Partial<SpecField> = {}): SpecField => ({ key, label, kind, ...extra })
+export const DEFAULT_TYPES: TypeDef[] = [
+  { code: 'figure', name: 'PVC 完成品', family: 'toy', fields: [F('scale', '比例', 'text', { hint: '例如 1/7、無比例' }), F('height', '高度', 'number', { unit: 'cm' }), F('maker', '製造商')],
+    presets: [{ label: '一般版', priceDelta: 0 }, { label: '限定版（附特典）', priceDelta: 500 }], note: '' },
+  { code: 'gk', name: 'GK 樹脂套件', family: 'toy', fields: [F('scale', '比例', 'text', { hint: '例如 1/350' }), F('sculptor', '原型師'), F('parts', '零件數', 'number', { unit: '件' }),
+    F('paint', '塗裝狀態', 'select', { options: ['白模（未塗裝）', '已塗裝完成品'] }), F('resin', '材質', 'select', { options: ['樹脂（Resin）', '軟膠樹脂', '3D 列印光固化'] })],
+    presets: [{ label: '白模（未塗裝）', priceDelta: 0 }, { label: '代工塗裝', priceDelta: 1200 }], note: 'GK 為樹脂組裝套件，白模版需自行打磨、組裝與上色，適合有經驗的玩家。' },
+  { code: 'prize', name: '景品', family: 'toy', fields: [F('line', '景品系列', 'text', { hint: '例如：夜市景品第 3 彈' }), F('height', '高度', 'number', { unit: 'cm' }), F('box', '盒況說明', 'select', { options: ['全新未拆', '外盒小壓痕', '盒損（內容物完好）'] })],
+    presets: [{ label: '全新未拆', priceDelta: 0 }, { label: '盒損（內容物完好）', priceDelta: -150 }], note: '景品為遊樂場夾娃娃機等通路的獎品版本，非一般零售版，盒況請以選項說明為準。' },
+  { code: 'kit', name: '組裝模型', family: 'toy', fields: [F('scale', '比例', 'select', { options: ['1/144', '1/100', '1/72', '1/60', '1/700', '無比例'] }), F('grade', '難度', 'select', { options: ['入門', '中階', '進階'] }),
+    F('parts', '零件數', 'number', { unit: '件' }), F('glue', '需要膠水', 'bool')], presets: [], note: '' },
+  { code: 'sofubi', name: '軟膠', family: 'toy', fields: [F('height', '高度', 'number', { unit: 'cm' }), F('joints', '可動部位', 'text', { hint: '例如：頭、雙手、尾巴' }), F('glow', '夜光件', 'bool')],
+    presets: [{ label: '標準配色', priceDelta: 0 }, { label: '夜光限定色', priceDelta: 400 }], note: '' },
+  { code: 'diecast', name: '合金', family: 'toy', fields: [F('scale', '比例'), F('weight', '重量', 'number', { unit: 'g' }), F('height', '高度', 'number', { unit: 'cm' })], presets: [], note: '' },
+  { code: 'blindbox', name: '盲盒／扭蛋', family: 'toy', fields: [F('kinds', '全套款數', 'number', { unit: '款' }), F('secret', '隱藏款', 'text', { hint: '例如：1 款（夜光）' }), F('odds', '隱藏款機率', 'text', { hint: '例如 1/48' }), F('perBox', '一盒入數', 'number', { unit: '入' })],
+    presets: [{ label: '單抽 1 盒', priceDelta: 0 }, { label: '整盒（不重複全套）', priceDelta: 0 }], note: '盲盒單抽不能指定款式；整盒為全套不重複。' },
+  { code: 'plush', name: '絨毛玩偶', family: 'toy', fields: [F('size', '尺寸'), F('washable', '可水洗', 'bool'), F('fill', '填充物', 'text', { hint: '例如 PP 棉' })],
+    presets: [{ label: 'S（20 cm）', priceDelta: 0 }, { label: 'M（35 cm）', priceDelta: 300 }, { label: 'L（60 cm）', priceDelta: 800 }], note: '' },
+  { code: 'scene', name: '場景配件', family: 'toy', fields: [F('scale', '適用比例'), F('pieces', '件數', 'number', { unit: '件' })], presets: [], note: '' },
+  { code: 'case', name: '手機殼', family: 'life', fields: [F('material', '材質', 'select', { options: ['TPU 軟殼', 'PC 硬殼', '防摔氣囊殼'] }), F('magsafe', '支援 MagSafe', 'bool'), F('print', '印刷方式', 'text', { hint: '例如 UV 浮雕印刷' })],
+    presets: [{ label: 'iPhone 16', priceDelta: 0 }, { label: 'iPhone 16 Pro', priceDelta: 0 }, { label: 'iPhone 16 Pro Max', priceDelta: 50 }, { label: 'Galaxy S25', priceDelta: 0 }], note: '下單前請確認手機型號，客製印刷商品不接受因型號選錯退換。' },
+  { code: 'cup', name: '水杯', family: 'life', fields: [F('capacity', '容量', 'number', { unit: 'ml' }), F('material', '材質', 'select', { options: ['陶瓷', '玻璃', '304 不鏽鋼', 'Tritan 塑膠'] }), F('microwave', '可微波', 'bool'), F('dishwasher', '可用洗碗機', 'bool')],
+    presets: [{ label: '原色', priceDelta: 0 }, { label: '夜光色', priceDelta: 80 }], note: '' },
+  { code: 'goods', name: '周邊小物', family: 'life', fields: [F('size', '尺寸')], presets: [], note: '' },
+  { code: 'other', name: '其他', family: 'other', fields: [], presets: [], note: '' },
+]
+export const typeName = (types: TypeDef[] | undefined, code: string) => types?.find((t) => t.code === code)?.name ?? (DEFAULT_TYPES.find((t) => t.code === code)?.name ?? code)
+const fieldSchema = z.object({
+  key: z.string().regex(/^[a-z][a-zA-Z0-9]{0,15}$/, '欄位代號為英文字母開頭，最多 16 碼'),
+  label: z.string().trim().min(1, '請輸入欄位名稱').max(12, '欄位名稱最多 12 個字'),
+  kind: z.enum(['text', 'number', 'select', 'bool']),
+  options: z.array(z.string().trim().min(1).max(30)).max(12).optional(),
+  hint: z.string().trim().max(30).optional(),
+  unit: z.string().trim().max(6).optional(),
+}).refine((f) => f.kind !== 'select' || (f.options?.length ?? 0) >= 2, { message: '單選欄位至少要 2 個選項', path: ['options'] })
+export const typeSchema = z.object({
+  code: z.string().regex(/^[a-z][a-z0-9_]{1,15}$/, '類型代號為 2～16 碼小寫英文、數字或底線，例如 keychain'),
+  name: z.string().trim().min(2, '名稱至少 2 個字').max(12, '名稱最多 12 個字'),
+  family: z.enum(Object.keys(TYPE_FAMILIES) as [TypeFamily, ...TypeFamily[]]),
+  fields: z.array(fieldSchema).max(10, '專屬欄位最多 10 個').refine((a) => new Set(a.map((f) => f.key)).size === a.length, '欄位代號不能重複'),
+  presets: z.array(z.object({ label: z.string().trim().min(1).max(30), priceDelta: z.coerce.number().int().min(-99999).max(99999) })).max(12).default([]),
+  note: z.string().trim().max(200).default(''),
+})
 export const NEWS_CATEGORIES = { news: '公告', event: '活動', release: '新品', restock: '補貨', kuji: '一番賞' } as const
 export type NewsCategory = keyof typeof NEWS_CATEGORIES
 export const MESSAGE_TOPICS = { order: '訂單問題', kuji: '一番賞', product: '商品詢問', other: '其他' } as const
@@ -187,7 +196,8 @@ const optionSchema = z.object({
 })
 export const productSchema = z.object({
   hall: z.enum(HALLS, { message: '請選擇主題館' }),
-  type: z.enum(TYPE_KEYS, { message: '請選擇商品類型' }),
+  type: z.string().regex(/^[a-z][a-z0-9_]{1,15}$/, '請選擇商品類型'),
+  customSpecs: z.array(z.tuple([z.string().trim().min(1, '請輸入名稱').max(12, '名稱最多 12 個字'), z.string().trim().min(1, '請輸入內容').max(60, '內容最多 60 個字')])).max(8, '自訂規格最多 8 行').default([]),
   specs: z.record(z.string().max(16), z.union([z.string().trim().max(40), z.number(), z.boolean()])).default({}),
   options: z.array(optionSchema).max(12, '選項最多 12 個').default([]),
   releaseAt: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式不正確'), z.literal('')]).default(''),
@@ -269,7 +279,8 @@ export const discountPct = (p: { price: number; salePrice: number | null }) => (
 export interface ProductOption { id: number; label: string; priceDelta: number; stock: number }
 export interface ProductDetail extends ProductCard {
   age: string; size: string; material: string; description: string; stats: Record<string, string | number>; status: string; favorite?: boolean
-  specs: Record<string, string | number | boolean>; options: ProductOption[]
+  specs: Record<string, string | number | boolean>; options: ProductOption[]; customSpecs: [string, string][]
+  typeInfo?: TypeDef
   /** 目前登入者：是否登記了到貨通知、能不能寫評價（買過）、自己的評價 */
   alert?: boolean; canReview?: boolean
 }

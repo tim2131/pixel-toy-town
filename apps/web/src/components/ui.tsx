@@ -1,7 +1,8 @@
 // 共用介面元件：像素邊框、按鈕、價格（含特價效果）、標籤、商品卡、數量、分頁、對話框、表單欄位
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { BADGES, discountPct, HALL_INFO, MAX_QTY, type Art, type ProductCard as Card } from '@ptt/shared'
+import { BADGES, discountPct, HALL_INFO, MAX_QTY, typeName, type Art, type ProductCard as Card } from '@ptt/shared'
+import { useTypes } from '../lib/types'
 import { artUrl } from '../pixel/art'
 import { countdown, money } from '../lib/format'
 import { useAddToCart } from '../lib/cart'
@@ -61,6 +62,7 @@ export function stockLabel(p: Pick<Card, 'stock' | 'badge'>) {
 /** 商品卡：圖、名稱、價格、庫存、加入購物車（各館風格只改外框配色，結構一致） */
 export function ProductCard({ p, compact = false }: { p: Card; compact?: boolean }) {
   const add = useAddToCart()
+  const types = useTypes()
   const btn = useRef<HTMLButtonElement>(null)
   const st = stockLabel(p)
   const out = st.tone === 'out'
@@ -69,20 +71,34 @@ export function ProductCard({ p, compact = false }: { p: Card; compact?: boolean
       <Link to={`/p/${p.id}`} className="p-card-link" aria-label={`${p.name}，${p.salePrice ? `特價 ${money(p.salePrice)}，原價 ${money(p.price)}` : money(p.price)}`}>
         <div className="p-card-art"><ProductArt art={p.art} image={p.image} alt="" /><Tags p={p} /></div>
         <div className="p-card-body">
-          <small className="p-card-series">{HALL_INFO[p.hall].name}・{p.series}</small>
+          <small className="p-card-series"><span className={`type-chip t-${p.type}`}>{typeName(types, p.type)}</span>{HALL_INFO[p.hall].name}・{p.series}</small>
           <h3 className="p-card-name">{p.name}</h3>
           {!compact && <p className="p-card-sum">{p.summary}</p>}
+          {p.reviews > 0 && <Stars value={p.rating} count={p.reviews} small />}
           <Price p={p} size="sm" />
         </div>
       </Link>
       <div className="p-card-foot">
         <span className={`stock stock-${st.tone}`}>{st.text}</span>
-        <button ref={btn} type="button" className="btn btn-primary btn-sm" disabled={out} onClick={() => void add(p, 1, btn.current, p.image ?? artUrl(p.art, 2))}
-          aria-label={out ? `${p.name} 已售完` : `把 ${p.name} 加入購物車`}>
-          {out ? '售完' : '+ 購物車'}
-        </button>
+        {p.hasOptions
+          ? <Link to={`/p/${p.id}#buy`} className="btn btn-ghost btn-sm" aria-label={`${p.name} 有多種規格，到商品頁選擇`}>{out ? '看看' : '選規格'}</Link>
+          : <button ref={btn} type="button" className="btn btn-primary btn-sm" disabled={out} onClick={() => void add(p, 1, btn.current, p.image ?? artUrl(p.art, 2))}
+            aria-label={out ? `${p.name} 已售完` : `把 ${p.name} 加入購物車`}>
+            {out ? '售完' : '+ 購物車'}
+          </button>}
       </div>
     </article>
+  )
+}
+
+/** 星等：整顆／半顆，用文字星號＋螢幕閱讀器說明 */
+export function Stars({ value, count, small = false }: { value: number; count?: number; small?: boolean }) {
+  const full = Math.round(value * 2) / 2
+  return (
+    <span className={`stars${small ? ' sm' : ''}`} aria-label={`${value.toFixed(1)} 顆星${count !== undefined ? `，${count} 則評價` : ''}`}>
+      <span className="stars-bar" aria-hidden style={{ ['--v' as string]: `${(full / 5) * 100}%` }}>★★★★★</span>
+      <b aria-hidden>{value.toFixed(1)}</b>{count !== undefined && <small aria-hidden>（{count}）</small>}
+    </span>
   )
 }
 

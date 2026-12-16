@@ -82,8 +82,8 @@ export function Layout() {
                 </ul>
               </div>
               <NavLink to="/kuji" className="hud-link">一番賞</NavLink>
-              <NavLink to="/shop" className="hud-link" end>全部商品</NavLink>
-              <NavLink to="/shop?sale=1" className="hud-link hud-sale">特價</NavLink>
+              <Link to="/shop" className={`hud-link${loc.pathname === "/shop" && !new URLSearchParams(loc.search).has("sale") ? " active" : ""}`}>全部商品</Link>
+              <Link to="/shop?sale=1" className={`hud-link hud-sale${loc.pathname === "/shop" && new URLSearchParams(loc.search).has("sale") ? " active" : ""}`}>特價</Link>
             </nav>
             <div className="hud-search"><Search /></div>
             <div className="hud-tools">

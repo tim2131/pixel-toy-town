@@ -1,10 +1,10 @@
 // 前台（不需登入）：首頁、主題館、商品列表與搜尋、商品頁、圖片
 import { Router } from 'express'
 import { z } from 'zod'
-import { HALL_INFO, HALLS, isHall, SORTS, TYPE_KEYS, type Hall } from '@ptt/shared'
+import { HALL_INFO, HALLS, isHall, SORTS, type Hall } from '@ptt/shared'
 import { pool, q } from '../db/pool'
 import { badRequest, notFound } from '../lib/errors'
-import { CARD_COLS, like, optionsFor, PRICE_SQL, toCard, toDetail } from '../services/shop'
+import { CARD_COLS, like, optionsFor, PRICE_SQL, toCard, toDetail, typeList, typeOfCode } from '../services/shop'
 import { boxSummaries } from '../services/kuji'
 
 export const shopRouter = Router()
@@ -17,7 +17,7 @@ const listQuery = z.object({
   sale: z.enum(['1']).optional(),
   featured: z.enum(['1']).optional(),
   badge: z.enum(['new', 'limited', 'preorder', 'hot']).optional(),
-  type: z.enum(TYPE_KEYS).optional(),
+  type: z.string().regex(/^[a-z][a-z0-9_]{1,15}$/).optional(),
   instock: z.enum(['1']).optional(),
   min: z.coerce.number().int().min(0).max(99999).optional(),
   max: z.coerce.number().int().min(0).max(99999).optional(),
@@ -58,6 +58,12 @@ shopRouter.get('/products', async (req, res) => {
   res.json({ data: rows.map(toCard), total, page, pages, per: f.per })
 })
 
+/** 商品類型（前台篩選、標籤名稱用）：只回傳有上架商品的類型 */
+shopRouter.get('/types', async (req, res) => {
+  res.setHeader('Cache-Control', 'private, max-age=60')
+  res.json({ data: await typeList(pool, req.sandbox!.id) })
+})
+
 /** 首頁：主打、特價中、每館件數、開抽中的一番賞 */
 shopRouter.get('/home', async (req, res) => {
   const sbx = req.sandbox!.id
@@ -90,10 +96,11 @@ shopRouter.get('/products/:id', async (req, res) => {
   const id = Number(req.params.id)
   if (!Number.isInteger(id) || id <= 0) throw notFound('找不到這個商品')
   const sbx = req.sandbox!.id
-  const [r] = await q(pool, `SELECT ${CARD_COLS}, p.age, p.size, p.material, p.description, p.stats, p.specs, p.status FROM products p WHERE p.sandbox_id = ? AND p.id = ? AND p.status = 'active'`, [sbx, id])
+  const [r] = await q(pool, `SELECT ${CARD_COLS}, p.age, p.size, p.material, p.description, p.stats, p.specs, p.custom_specs, p.status FROM products p WHERE p.sandbox_id = ? AND p.id = ? AND p.status = 'active'`, [sbx, id])
   if (!r) throw notFound('找不到這個商品，可能已經下架了')
   const p = toDetail(r)
   p.options = await optionsFor(pool, id)
+  p.typeInfo = (await typeOfCode(pool, sbx, p.type)) ?? undefined
   if (req.user) {
     const u = req.user.id
     p.favorite = !!(await q(pool, 'SELECT 1 FROM favorites WHERE user_id = ? AND product_id = ?', [u, id]))[0]

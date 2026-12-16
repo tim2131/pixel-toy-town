@@ -7,7 +7,7 @@ import { config } from '../config'
 import { exec, pool, q, tx } from '../db/pool'
 import { HttpError } from '../lib/errors'
 import { logger } from '../lib/logger'
-import { COUPONS, KUJI, optionsOf, PRODUCTS, releaseOf, specsOf, typeOf } from './content'
+import { COUPONS, DEFAULT_TYPES, KUJI, optionsOf, PRODUCTS, releaseOf, specsOf, typeOf } from './content'
 import { seedSite } from './siteSeed'
 
 export const BCRYPT_COST = config.isTest ? 4 : 12
@@ -52,6 +52,11 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
   const uids = (await q<{ id: number }>(conn, 'SELECT id FROM users WHERE sandbox_id = ? ORDER BY id', [sbx])).map((r) => r.id)
   const [member, admin] = uids
   const others = uids.slice(2)
+
+  // ---- 商品類型（後台可再新增）
+  await exec(conn, 'INSERT INTO product_types (sandbox_id, code, name, family, fields, presets, note, sort) VALUES ?', [
+    DEFAULT_TYPES.map((t, i) => [sbx, t.code, t.name, t.family, JSON.stringify(t.fields), JSON.stringify(t.presets), t.note, i]),
+  ])
 
   // ---- 商品（特價截止時間依今天往後排）
   const dayStr = (d: number) => new Date(Date.now() + d * DAY + 8 * 3600e3).toISOString().slice(0, 10)
@@ -247,7 +252,7 @@ export async function resetSandbox(id: string) {
   const [r] = await q(pool, 'SELECT permanent FROM sandboxes WHERE id = ?', [id])
   if (r && Number(r.permanent)) throw new HttpError(403, '正式資料不能重設', 'FORBIDDEN')
   await tx(async (conn) => {
-    for (const t of ['notifications', 'messages', 'restock_alerts', 'reviews', 'news', 'stamps', 'kuji_draws', 'kuji_prizes', 'kuji_boxes', 'order_items', 'orders', 'cart_items', 'favorites', 'coupons', 'product_options', 'products', 'images', 'admin_logs', 'users']) await exec(conn, `DELETE FROM ${t} WHERE sandbox_id = ?`, [id])
+    for (const t of ['notifications', 'messages', 'restock_alerts', 'reviews', 'news', 'stamps', 'kuji_draws', 'kuji_prizes', 'kuji_boxes', 'order_items', 'orders', 'cart_items', 'favorites', 'coupons', 'product_options', 'products', 'product_types', 'images', 'admin_logs', 'users']) await exec(conn, `DELETE FROM ${t} WHERE sandbox_id = ?`, [id])
     await seedSandbox(conn, id)
   })
 }

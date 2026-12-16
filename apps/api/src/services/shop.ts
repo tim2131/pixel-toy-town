@@ -1,5 +1,5 @@
 // 商品、價格、購物車與優惠碼的共用邏輯：價格一律由伺服器計算（特價是否有效、運費、折扣）
-import { FREE_SHIPPING, MAX_QTY, shippingFee, type Art, type Badge, type Hall, type ProductCard, type ProductDetail, type ProductType, type ShipMethod } from '@ptt/shared'
+import { FREE_SHIPPING, MAX_QTY, shippingFee, type Art, type Badge, type Hall, type ProductCard, type ProductDetail, type ProductType, type ShipMethod, type SpecField, type TypeDef, type TypeFamily } from '@ptt/shared'
 import { exec, json, pool, q, type Db, type Row } from '../db/pool'
 import { HttpError } from '../lib/errors'
 
@@ -19,13 +19,13 @@ export const toCard = (r: Row): ProductCard => ({
   price: Number(r.price), salePrice: saleActive(r) ? Number(r.sale_price) : null, saleEndsAt: saleActive(r) ? iso(r.sale_ends_at) : null,
   featured: !!Number(r.featured), stock: Number(r.stock), sold: Number(r.sold), badge: (r.badge as Badge) || '', summary: r.summary as string,
   art: json<Art>(r.art, { kind: 'capsule', seed: Number(r.id) }), image: imgUrl(r.image_id),
-  type: (r.type as ProductType) || 'figure', releaseAt: r.release_at ? String(r.release_at).slice(0, 10) : null,
+  type: (r.type as ProductType) || 'other', releaseAt: r.release_at ? String(r.release_at).slice(0, 10) : null,
   rating: r.rating ? Number(r.rating) : 0, reviews: Number(r.review_count ?? 0), hasOptions: !!Number(r.has_options ?? 0),
 })
 export const toDetail = (r: Row): ProductDetail => ({
   ...toCard(r), age: r.age as string, size: r.size as string, material: r.material as string, description: r.description as string,
   stats: json<Record<string, string | number>>(r.stats, {}), status: r.status as string,
-  specs: json<Record<string, string | number | boolean>>(r.specs, {}), options: [],
+  specs: json<Record<string, string | number | boolean>>(r.specs, {}), options: [], customSpecs: json<[string, string][]>(r.custom_specs, []),
 })
 
 export const CARD_COLS = `p.id, p.sku, p.hall, p.type, p.name, p.series, p.price, p.sale_price, p.sale_ends_at, p.featured, p.stock, p.sold, p.badge, p.summary, p.art, p.image_id, p.release_at,
@@ -94,4 +94,13 @@ export async function restock(db: Db, orderId: number) {
     await exec(db, "UPDATE products SET stock = CASE WHEN badge = 'preorder' THEN stock ELSE stock + ? END, sold = GREATEST(0, sold - ?) WHERE id = ?", [it.qty, it.qty, it.product_id])
     if (it.option_id) await exec(db, 'UPDATE product_options SET stock = IF(? = \'preorder\', stock, stock + ?), sold = GREATEST(0, sold - ?) WHERE id = ?', [it.badge, it.qty, it.qty, it.option_id])
   }
+}
+
+/** 類型清單（含每個類型的上架件數） */
+export async function typeList(db: Db, sbx: string, activeOnly = true) {
+  const rows = await q(db, `SELECT t.*, (SELECT COUNT(*) FROM products p WHERE p.sandbox_id = t.sandbox_id AND p.type = t.code${activeOnly ? " AND p.status = 'active'" : ''}) AS n FROM product_types t WHERE t.sandbox_id = ? ORDER BY t.sort, t.code`, [sbx])
+  return rows.map((r): TypeDef => ({ code: r.code as string, name: r.name as string, family: r.family as TypeFamily, fields: json<SpecField[]>(r.fields, []), presets: json<TypeDef['presets']>(r.presets, []), note: r.note as string, count: Number(r.n) }))
+}
+export async function typeOfCode(db: Db, sbx: string, code: string) {
+  return (await typeList(db, sbx, false)).find((t) => t.code === code) ?? null
 }

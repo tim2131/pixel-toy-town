@@ -8,7 +8,9 @@ import { sfx } from './sound'
 import { reducedMotion } from './prefs'
 
 const KEY = 'ptt:guest-cart'
+/** key 為「商品 id:選項 id」（沒有選項時選項 id 為 0） */
 type Guest = Record<string, number>
+export const guestKey = (productId: number, optionId = 0) => `${productId}:${optionId}`
 export const guestCart = {
   read(): Guest { try { return JSON.parse(localStorage.getItem(KEY) || '{}') as Guest } catch { return {} } },
   write(g: Guest) { try { localStorage.setItem(KEY, JSON.stringify(g)) } catch { /* 忽略 */ } },
@@ -19,7 +21,7 @@ export const guestCart = {
 /** 登入後把瀏覽器裡的購物車合併到帳號 */
 export async function mergeGuestCart(): Promise<number | null> {
   const g = guestCart.read()
-  const items = Object.entries(g).map(([id, qty]) => ({ productId: Number(id), qty }))
+  const items = Object.entries(g).map(([k, qty]) => { const [pid, oid] = k.split(':'); return { productId: Number(pid), optionId: Number(oid) || 0, qty } }).filter((x) => x.productId > 0 && x.qty > 0)
   if (!items.length) return null
   const r = await api.post<{ count: number }>('/cart/merge', { items })
   guestCart.clear()
@@ -50,19 +52,21 @@ export function flyToCart(from: Element | null, img?: string) {
 export function useAddToCart() {
   const { me, setCart } = useSession()
   const toast = useToast()
-  return useCallback(async (p: { id: number; name: string }, qty: number, from?: Element | null, img?: string) => {
+  return useCallback(async (p: { id: number; name: string }, qty: number, from?: Element | null, img?: string, option?: { id: number; label: string } | null) => {
     try {
+      const optionId = option?.id ?? 0
       if (me) {
-        const r = await api.put<{ count: number }>('/cart', { productId: p.id, qty, add: true })
+        const r = await api.put<{ count: number }>('/cart', { productId: p.id, optionId, qty, add: true })
         setCart(r.count)
       } else {
         const g = guestCart.read()
-        const next = Math.min(MAX_QTY, (g[p.id] ?? 0) + qty)
-        if (next === g[p.id]) throw new ApiError(400, `每樣商品最多買 ${MAX_QTY} 件`)
-        g[p.id] = next; guestCart.write(g); setCart(guestCart.count())
+        const k = guestKey(p.id, optionId)
+        const next = Math.min(MAX_QTY, (g[k] ?? 0) + qty)
+        if (next === g[k]) throw new ApiError(400, `每樣商品最多買 ${MAX_QTY} 件`)
+        g[k] = next; guestCart.write(g); setCart(guestCart.count())
       }
       sfx('coin'); flyToCart(from ?? null, img)
-      toast({ text: `已加入購物車：${p.name}${qty > 1 ? ` ×${qty}` : ''}`, to: '/cart', action: '去結帳' })
+      toast({ text: `已加入購物車：${p.name}${option ? `（${option.label}）` : ''}${qty > 1 ? ` ×${qty}` : ''}`, to: '/cart', action: '去結帳' })
       return true
     } catch (e) {
       toast({ text: e instanceof Error ? e.message : '加入購物車失敗', tone: 'err' })

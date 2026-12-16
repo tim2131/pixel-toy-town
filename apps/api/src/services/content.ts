@@ -1,5 +1,5 @@
 // 示範資料：商品與一番賞（全部為原創虛構的角色與商品）
-import type { Art, Badge, Hall, KujiTier, ProductType } from '@ptt/shared'
+import { DEFAULT_TYPES, type Art, type Badge, type Hall, type KujiTier, type ProductType } from '@ptt/shared'
 
 export interface SeedProduct {
   hall: Hall; name: string; series: string; price: number; sale?: number; saleDays?: number; featured?: boolean
@@ -25,6 +25,14 @@ export const PRODUCTS: SeedProduct[] = [
       specs: { scale: '1/350', sculptor: '工作室 SLAB', parts: 14, paint: '白模（未塗裝）', resin: '樹脂（Resin）' },
       options: [['白模（未塗裝）', 0, 4], ['代工塗裝', 1200, 2]],
       stats: { size: 3, power: 5, rarity: 5 }, art: { kind: 'rudo', seed: 2, palette: ['#c9c3b8', '#9a9387', '#eeeae2'] } },
+    { name: '荒頸獸手機殼', series: '店長看板', price: 590, stock: 0, sold: 132, badge: 'hot', age: '', size: '依機型', material: 'TPU＋PC', type: 'case', release: -60,
+      summary: '背面浮雕印刷荒頸獸剪影，熔岩裂縫是夜光油墨', description: '防摔氣囊四角，背面用 UV 浮雕印刷荒頸獸側面剪影，熔岩裂縫使用夜光油墨，關燈會透出橘光。支援 MagSafe 磁吸。',
+      specs: { material: '防摔氣囊殼', magsafe: true, print: 'UV 浮雕＋夜光油墨' }, options: [['iPhone 16', 0, 12], ['iPhone 16 Pro', 0, 9], ['iPhone 16 Pro Max', 50, 3], ['Galaxy S25', 0, 0]],
+      stats: { size: 1, power: 1, rarity: 2 }, art: { kind: 'card', seed: 931, palette: ['#2a2420', '#ff7a2f', '#e9c46a'] } },
+    { name: '廢墟號外馬克杯', series: '廢墟場景', price: 450, stock: 0, sold: 88, badge: '', age: '', size: '容量 350 ml', material: '陶瓷', type: 'cup', release: -40,
+      summary: '杯身印著「巨獸警報」號外版面，像一份舊報紙', description: '仿戰後號外的報紙版面印在杯身，杯底藏了一隻小小的巨獸腳印。陶瓷材質可微波、可用洗碗機。',
+      specs: { capacity: 350, material: '陶瓷', microwave: true, dishwasher: true }, options: [['原色', 0, 20], ['夜光色', 80, 6]],
+      stats: { size: 1, power: 1, rarity: 1 }, art: { kind: 'plate', seed: 941, palette: ['#e9dfc8', '#3b2d20', '#b23a17'] } },
     { name: '渦潮甲獸 MARU', series: '深海甦醒', price: 1280, featured: true, stock: 18, sold: 142, badge: 'hot', age: '15+', size: '高 23 cm', material: '軟膠（PVC）',
       summary: '殼上長滿珊瑚的深海甲殼巨獸，大鉗子可以開合', description: '在港口外海沉睡百年的甲殼巨獸。背殼上的珊瑚以手工噴漆一顆顆上色，雙鉗與四條步足皆可轉動，放在書桌上就是一座小小的海底廢墟。\n\n附贈：破碎碼頭地台 1 片。',
       stats: { size: 5, power: 4, rarity: 3 }, art: { kind: 'kaiju', seed: 10, palette: ['#2f6f73', '#e0784a', '#f2d6a2'] } },
@@ -195,6 +203,7 @@ export const COUPONS = [
 
 /* ------------------------------------------------------------ 依造型與材質推算商品類型、規格與預設選項 */
 const GOODS = ['boba', 'charm', 'badge', 'sticker', 'stand', 'tag', 'card', 'coaster', 'towel', 'plate', 'stars', 'planet', 'orrery']
+export { DEFAULT_TYPES }
 export function typeOf(p: SeedProduct): ProductType {
   if (p.type) return p.type
   const k = p.art.kind

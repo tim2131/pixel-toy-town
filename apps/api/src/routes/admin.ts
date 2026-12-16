@@ -3,21 +3,27 @@ import express, { Router, type Request } from 'express'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import {
-  couponSchema, HALL_INFO, HALLS, PRODUCT_TYPES, TYPE_KEYS, TYPE_SPECS, KUJI_TIERS, kujiBoxStatusSchema, kujiRestockSchema, ORDER_STATUS, orderStatusSchema, productSchema, stockSchema, tierLabel,
-  userStatusSchema, newsSchema, reviewStatusSchema, replySchema, type Art, type Hall, type OrderStatus,
+  couponSchema, HALL_INFO, HALLS, typeSchema, TYPE_FAMILIES, KUJI_TIERS, kujiBoxStatusSchema, kujiRestockSchema, ORDER_STATUS, orderStatusSchema, productSchema, stockSchema, tierLabel,
+  userStatusSchema, newsSchema, type TypeDef, reviewStatusSchema, replySchema, type Art, type Hall, type OrderStatus,
 } from '@ptt/shared'
 import { exec, json, pool, q, tx, type Db, type Row } from '../db/pool'
 import { badRequest, conflict, HttpError, notFound } from '../lib/errors'
 import { requireRole } from '../middleware/auth'
 import { body } from '../middleware/validate'
 import { log } from './auth'
-import { CARD_COLS, iso, like, optionsFor, PRICE_SQL, restock, saleActive, toCard, toDetail } from '../services/shop'
+import { CARD_COLS, iso, like, optionsFor, PRICE_SQL, restock, saleActive, toCard, toDetail, typeList, typeOfCode } from '../services/shop'
 import { boxSummaries, loadBox } from '../services/kuji'
 import { toNews } from './site'
 
 export const adminRouter = Router()
 adminRouter.use(requireRole('admin'))
 const sbxOf = (req: Request) => req.sandbox!.id
+
+async function mustType(req: Request, code: string) {
+  const t = await typeOfCode(pool, req.sandbox!.id, code)
+  if (!t) throw badRequest('沒有這個商品類型，請重新選擇', { type: '沒有這個商品類型' })
+  return t
+}
 
 /** 補貨：通知所有登記到貨的會員（寫入站內通知），回傳通知人數 */
 async function notifyRestock(conn: Db, sbx: string, productId: number, name: string) {
@@ -74,7 +80,7 @@ adminRouter.get('/products', async (req, res) => {
   const where = ['p.sandbox_id = ?']; const args: unknown[] = [sbxOf(req)]
   const hall = str(req.query.hall, 8); if ((HALLS as readonly string[]).includes(hall)) { where.push('p.hall = ?'); args.push(hall) }
   const status = str(req.query.status, 8); if (['active', 'hidden'].includes(status)) { where.push('p.status = ?'); args.push(status) }
-  const type = str(req.query.type, 10); if ((TYPE_KEYS as readonly string[]).includes(type)) { where.push('p.type = ?'); args.push(type) }
+  const type = str(req.query.type, 16); if (/^[a-z][a-z0-9_]{1,15}$/.test(type)) { where.push('p.type = ?'); args.push(type) }
   const kw = str(req.query.q); if (kw) { where.push('(p.name LIKE ? OR p.sku LIKE ? OR p.series LIKE ?)'); args.push(like(kw), like(kw), like(kw)) }
   const flag = str(req.query.flag, 10)
   if (flag === 'sale') where.push('p.sale_price IS NOT NULL AND (p.sale_ends_at IS NULL OR p.sale_ends_at > UTC_TIMESTAMP())')
@@ -109,13 +115,13 @@ async function checkImage(req: Request, id: number | null) {
   return id
 }
 
-function productValues(d: z.infer<typeof productSchema>) {
+function productValues(d: z.infer<typeof productSchema>, typeDef: TypeDef) {
   const sale = d.salePrice === '' ? null : d.salePrice
   const ends = sale === null ? null : twToUtc(d.saleEndsAt)
   if (ends && ends.getTime() <= Date.now()) throw badRequest('特價截止時間要在現在之後', { saleEndsAt: '特價截止時間要在現在之後' })
   // 規格只保留這個類型定義的欄位，型別也依欄位定義轉好
   const specs: Record<string, string | number | boolean> = {}
-  for (const f of TYPE_SPECS[d.type]) {
+  for (const f of typeDef.fields) {
     const v = d.specs[f.key]
     if (v === undefined || v === '') continue
     if (f.kind === 'number') { const n = Number(v); if (Number.isFinite(n) && n >= 0 && n <= 99999) specs[f.key] = n }
@@ -124,7 +130,7 @@ function productValues(d: z.infer<typeof productSchema>) {
     else specs[f.key] = String(v).slice(0, 40)
   }
   const stock = d.options.length ? d.options.reduce((s, o) => s + o.stock, 0) : d.stock
-  return { sale, ends, specs, stock, release: d.releaseAt || null }
+  return { sale, ends, specs, stock, release: d.releaseAt || null, custom: JSON.stringify(d.customSpecs) }
 }
 
 /** 同步購買選項：有 id 的更新、沒 id 的新增、表單裡拿掉的刪除（已下單的訂單明細保留選項名稱） */
@@ -146,19 +152,20 @@ async function saveOptions(conn: Db, sbx: string, productId: number, options: z.
 
 adminRouter.post('/products', async (req, res) => {
   const d = body(req, productSchema)
-  const { sale, ends, specs, stock, release } = productValues(d)
+  const typeDef = await mustType(req, d.type)
+  const { sale, ends, specs, stock, release, custom } = productValues(d, typeDef)
   const imageId = await checkImage(req, d.imageId)
   const [{ n }] = await q<{ n: number }>(pool, 'SELECT COUNT(*) AS n FROM products WHERE sandbox_id = ? AND hall = ?', [sbxOf(req), d.hall])
   let sku = `${d.hall.slice(0, 2).toUpperCase()}-${String(201 + Number(n)).padStart(3, '0')}`
   while ((await q(pool, 'SELECT 1 FROM products WHERE sandbox_id = ? AND sku = ?', [sbxOf(req), sku])).length) sku = sku.replace(/\d+$/, (x) => String(Number(x) + 1).padStart(3, '0'))
   const r = await tx(async (conn) => {
-    const r = await exec(conn, 'INSERT INTO products (sandbox_id, sku, hall, type, name, series, price, sale_price, sale_ends_at, featured, stock, badge, age, size, material, summary, description, stats, specs, art, image_id, status, release_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-      sbxOf(req), sku, d.hall, d.type, d.name, d.series, d.price, sale, ends, d.featured ? 1 : 0, stock, d.badge, d.age, d.size, d.material, d.summary, d.description, JSON.stringify(d.stats), JSON.stringify(specs), JSON.stringify(d.art), imageId, d.status, release,
+    const r = await exec(conn, 'INSERT INTO products (sandbox_id, sku, hall, type, name, series, price, sale_price, sale_ends_at, featured, stock, badge, age, size, material, summary, description, stats, specs, custom_specs, art, image_id, status, release_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+      sbxOf(req), sku, d.hall, d.type, d.name, d.series, d.price, sale, ends, d.featured ? 1 : 0, stock, d.badge, d.age, d.size, d.material, d.summary, d.description, JSON.stringify(d.stats), JSON.stringify(specs), custom, JSON.stringify(d.art), imageId, d.status, release,
     ])
     await saveOptions(conn, sbxOf(req), r.insertId, d.options)
     return r
   })
-  await log(req, '新增商品', d.name, `${HALL_INFO[d.hall].name}・${PRODUCT_TYPES[d.type]}・${d.status === 'active' ? '上架' : '未上架'}${d.options.length ? `・${d.options.length} 個選項` : ''}${sale ? `・特價 ${money(sale)}` : ''}`)
+  await log(req, '新增商品', d.name, `${HALL_INFO[d.hall].name}・${typeDef.name}・${d.status === 'active' ? '上架' : '未上架'}${d.options.length ? `・${d.options.length} 個選項` : ''}${sale ? `・特價 ${money(sale)}` : ''}`)
   res.status(201).json({ id: r.insertId, sku })
 })
 
@@ -167,11 +174,12 @@ adminRouter.put('/products/:id', async (req, res) => {
   const d = body(req, productSchema)
   const [old] = await q(pool, 'SELECT * FROM products WHERE sandbox_id = ? AND id = ?', [sbxOf(req), id])
   if (!old) throw notFound('找不到這個商品')
-  const { sale, ends, specs, stock, release } = productValues(d)
+  const typeDef = await mustType(req, d.type)
+  const { sale, ends, specs, stock, release, custom } = productValues(d, typeDef)
   const imageId = await checkImage(req, d.imageId)
   const notified = await tx(async (conn) => {
-    await exec(conn, 'UPDATE products SET hall = ?, type = ?, name = ?, series = ?, price = ?, sale_price = ?, sale_ends_at = ?, featured = ?, stock = ?, badge = ?, age = ?, size = ?, material = ?, summary = ?, description = ?, stats = ?, specs = ?, art = ?, image_id = ?, status = ?, release_at = ? WHERE id = ?', [
-      d.hall, d.type, d.name, d.series, d.price, sale, ends, d.featured ? 1 : 0, stock, d.badge, d.age, d.size, d.material, d.summary, d.description, JSON.stringify(d.stats), JSON.stringify(specs), JSON.stringify(d.art), imageId, d.status, release, id,
+    await exec(conn, 'UPDATE products SET hall = ?, type = ?, name = ?, series = ?, price = ?, sale_price = ?, sale_ends_at = ?, featured = ?, stock = ?, badge = ?, age = ?, size = ?, material = ?, summary = ?, description = ?, stats = ?, specs = ?, custom_specs = ?, art = ?, image_id = ?, status = ?, release_at = ? WHERE id = ?', [
+      d.hall, d.type, d.name, d.series, d.price, sale, ends, d.featured ? 1 : 0, stock, d.badge, d.age, d.size, d.material, d.summary, d.description, JSON.stringify(d.stats), JSON.stringify(specs), custom, JSON.stringify(d.art), imageId, d.status, release, id,
     ])
     await saveOptions(conn, sbxOf(req), id, d.options)
     return Number(old.stock) <= 0 && stock > 0 && d.status === 'active' ? notifyRestock(conn, sbxOf(req), id, d.name) : 0
@@ -183,7 +191,7 @@ adminRouter.put('/products/:id', async (req, res) => {
   if (!!Number(old.featured) !== d.featured) changes.push(d.featured ? '設為主打' : '取消主打')
   if (old.status !== d.status) changes.push(d.status === 'active' ? '上架' : '下架')
   if (Number(old.stock) !== stock) changes.push(`庫存 ${old.stock} → ${stock}`)
-  if (old.type !== d.type) changes.push(`類型改為${PRODUCT_TYPES[d.type]}`)
+  if (old.type !== d.type) changes.push(`類型改為${typeDef.name}`)
   if (notified) changes.push(`通知 ${notified} 位登記到貨的會員`)
   await log(req, sale && oldSale !== sale ? '設定特價' : '修改商品', d.name, changes.join('、') || '更新內容')
   res.json({ ok: true, notified })
@@ -529,5 +537,35 @@ adminRouter.patch('/messages/:id', async (req, res) => {
   // 會員留言：回覆時送一則站內通知
   if (changed && m.user_id) await exec(pool, 'INSERT INTO notifications (sandbox_id, user_id, kind, text, link) VALUES (?, ?, ?, ?, ?)', [sbxOf(req), m.user_id, 'reply', '客服回覆了你的留言', '/my/messages'])
   await log(req, '回覆客服留言', String(m.name), d.status === 'done' ? '標記已處理' : '待處理')
+  res.json({ ok: true })
+})
+
+/* ------------------------------------------------------------ 商品類型管理 */
+adminRouter.get('/types', async (req, res) => { res.json({ data: await typeList(pool, sbxOf(req), false) }) })
+adminRouter.post('/types', async (req, res) => {
+  const d = body(req, typeSchema)
+  if (await typeOfCode(pool, sbxOf(req), d.code)) throw conflict('這個類型代號已經用過了', { code: '代號重複' })
+  const [{ n }] = await q<{ n: number }>(pool, 'SELECT COALESCE(MAX(sort), 0) AS n FROM product_types WHERE sandbox_id = ?', [sbxOf(req)])
+  await exec(pool, 'INSERT INTO product_types (sandbox_id, code, name, family, fields, presets, note, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [sbxOf(req), d.code, d.name, d.family, JSON.stringify(d.fields), JSON.stringify(d.presets), d.note, Number(n) + 1])
+  await log(req, '新增商品類型', d.name, `${TYPE_FAMILIES[d.family]}・${d.fields.length} 個專屬欄位`)
+  res.status(201).json({ code: d.code })
+})
+adminRouter.put('/types/:code', async (req, res) => {
+  const code = String(req.params.code)
+  const d = body(req, typeSchema)
+  if (d.code !== code) throw badRequest('類型代號建立後不能修改', { code: '代號不能修改' })
+  const r = await exec(pool, 'UPDATE product_types SET name = ?, family = ?, fields = ?, presets = ?, note = ? WHERE sandbox_id = ? AND code = ?', [d.name, d.family, JSON.stringify(d.fields), JSON.stringify(d.presets), d.note, sbxOf(req), code])
+  if (!r.affectedRows) throw notFound('找不到這個類型')
+  await log(req, '修改商品類型', d.name, `${d.fields.length} 個專屬欄位`)
+  res.json({ ok: true })
+})
+adminRouter.delete('/types/:code', async (req, res) => {
+  const code = String(req.params.code)
+  if (code === 'other') throw badRequest('「其他」是預設類型，不能刪除')
+  const t = await typeOfCode(pool, sbxOf(req), code)
+  if (!t) throw notFound('找不到這個類型')
+  if (t.count) throw conflict(`還有 ${t.count} 件商品是這個類型，請先把它們改成別的類型`)
+  await exec(pool, 'DELETE FROM product_types WHERE sandbox_id = ? AND code = ?', [sbxOf(req), code])
+  await log(req, '刪除商品類型', t.name, '')
   res.json({ ok: true })
 })
