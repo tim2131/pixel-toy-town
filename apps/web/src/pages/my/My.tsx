@@ -144,7 +144,8 @@ function OrderDetail() {
   const r = useFetch(() => api.get<{ order: Order }>(`/my/orders/${no}`), [no])
   const [busy, setBusy] = useState(false)
   const [ask, setAsk] = useState(false)
-  if (r.error) return <ErrorBox message={r.error} />
+  if (r.notFound) return <Empty title="找不到這筆訂單" icon="?"><div className="empty-act"><Link className="btn" to="/my/orders">回我的訂單</Link></div></Empty>
+  if (r.error) return <ErrorBox message={r.error} onRetry={r.reload} />
   if (!r.data) return <Loading />
   const o = r.data.order
   const act = async (path: string, ok: string) => {

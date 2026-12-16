@@ -14,7 +14,7 @@ import { useAddToCart } from '../lib/cart'
 import { money, ymd } from '../lib/format'
 import { artUrl } from '../pixel/art'
 import { useHallTheme } from '../components/Layout'
-import { Btn, Crumbs, Empty, ErrorBox, Loading, Price, ProductCard, Qty, StatBar, Stars, stockLabel, Tags } from '../components/ui'
+import { Btn, Crumbs, Empty, ErrorBox, Gone, Loading, Price, ProductCard, Qty, StatBar, Stars, stockLabel, Tags } from '../components/ui'
 import { ToyStage } from '../halls/ToyStage'
 import NotFound from './NotFound'
 
@@ -23,6 +23,7 @@ export default function Product() {
   const pid = Number(id)
   const r = useFetch(() => api.get<{ product: ProductDetail; related: Card[] }>(`/products/${pid}`), [pid])
   if (!Number.isInteger(pid) || pid <= 0) return <NotFound />
+  if (r.notFound) return <Gone title="找不到這個商品"><p>可能已經下架，或網址打錯了。</p><div className="empty-act"><Link className="btn" to="/shop">看全部商品</Link><Link className="btn btn-ghost" to="/">回地圖</Link></div></Gone>
   if (r.error) return <div className="page"><ErrorBox message={r.error} onRetry={r.reload} /></div>
   if (!r.data) return <div className="page"><Loading /></div>
   return <ProductView key={pid} p={r.data.product} related={r.data.related} reload={r.reload} />

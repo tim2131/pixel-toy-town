@@ -24,18 +24,20 @@ export function useQueryState<K extends string>(keys: readonly K[]) {
 export function useFetch<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState<string>('')
+  const [status, setStatus] = useState(0)
   const [loading, setLoading] = useState(true)
   const seq = useRef(0)
   const load = useCallback(async () => {
     const id = ++seq.current
-    setLoading(true); setError('')
+    setLoading(true); setError(''); setStatus(0)
     try { const d = await fn(); if (id === seq.current) setData(d) }
-    catch (e) { if (id === seq.current) setError(e instanceof Error ? e.message : '載入失敗') }
+    catch (e) { if (id === seq.current) { setError(e instanceof Error ? e.message : '載入失敗'); setStatus((e as { status?: number })?.status ?? 0) } }
     finally { if (id === seq.current) setLoading(false) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
   useEffect(() => { void load() }, [load])
-  return { data, error, loading, reload: load, setData }
+  /** notFound：伺服器回 404（資料不存在或已下架），頁面應顯示「找不到」而不是「重新載入」 */
+  return { data, error, loading, reload: load, setData, notFound: status === 404 }
 }
 
 export function useTitle(t: string) { useEffect(() => { document.title = t ? `${t}｜像素玩具城` : '像素玩具城 PIXEL TOY TOWN' }, [t]) }

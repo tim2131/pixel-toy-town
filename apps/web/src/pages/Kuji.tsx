@@ -14,7 +14,7 @@ import { sfx } from '../lib/sound'
 import { reducedMotion } from '../lib/prefs'
 import { artUrl } from '../pixel/art'
 import { useHallTheme } from '../components/Layout'
-import { Btn, Crumbs, ErrorBox, Loading, Modal, portalRoot, ProductArt } from '../components/ui'
+import { Btn, Crumbs, ErrorBox, Gone, Loading, Modal, portalRoot, ProductArt } from '../components/ui'
 import NotFound from './NotFound'
 
 interface Recent { ticketNo: number; tier: string; prize: string; who: string; at: string }
@@ -29,6 +29,7 @@ export default function Kuji() {
   const bid = Number(id)
   const r = useFetch(() => api.get<KujiData>(`/kuji/${bid}`), [bid])
   if (!Number.isInteger(bid) || bid <= 0) return <NotFound />
+  if (r.notFound) return <Gone title="找不到這盒一番賞"><p>可能已經結束，或網址打錯了。</p><div className="empty-act"><Link className="btn" to="/kuji">看開抽中的一番賞</Link></div></Gone>
   if (r.error) return <div className="page"><ErrorBox message={r.error} onRetry={r.reload} /></div>
   if (!r.data) return <div className="page"><Loading /></div>
   return <KujiView key={bid} initial={r.data} />

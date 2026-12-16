@@ -140,6 +140,10 @@ export function Pager({ page, pages, onPage }: { page: number; pages: number; on
   )
 }
 
+/** 資料不存在（404）：說清楚找不到什麼，並給下一步可以去的地方 */
+export function Gone({ title, children }: { title: string; children?: ReactNode }) {
+  return <div className="page"><Empty title={title} icon="?">{children}</Empty></div>
+}
 export function Empty({ title, children, icon = '?' }: { title: string; children?: ReactNode; icon?: string }) {
   return <div className="empty px-box"><div className="empty-icon" aria-hidden>{icon}</div><h3>{title}</h3>{children}</div>
 }

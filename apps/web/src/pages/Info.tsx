@@ -60,8 +60,8 @@ export function NewsDetail() {
   const n = r.data?.news
   return (
     <InfoPage title={n?.title ?? '最新消息'} en="NEWS" crumbs={[{ label: '最新消息', to: '/news' }, { label: n?.title ?? '…' }]}>
-      {r.error && <ErrorBox message={r.error} onRetry={r.reload} />}
-      {!n ? <Loading /> : (
+      {r.notFound ? <Empty title="找不到這則消息" icon="?"><p>可能已經下架，或網址打錯了。</p><div className="empty-act"><Link className="btn" to="/news">看全部消息</Link></div></Empty>
+        : r.error ? <ErrorBox message={r.error} onRetry={r.reload} /> : !n ? <Loading /> : (
         <article className="news-article">
           <p className="news-meta"><time dateTime={n.publishAt}>{ymd(n.publishAt)}</time><span className={`news-cat c-${n.category}`}>{NEWS_CATEGORIES[n.category]}</span>{n.hall && <Link to={`/hall/${n.hall}`} className={`news-hall dot-${n.hall}`}>{HALL_INFO[n.hall].name}</Link>}</p>
           <div className="news-body">{(n.body ?? '').split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div>
