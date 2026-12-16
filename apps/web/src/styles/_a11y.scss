@@ -1,0 +1,65 @@
+// 無障礙：文字與背景對比至少 4.5:1（WCAG 2.1 AA），以 axe-core 實測各館日夜模式後調整
+// 原則：夜間的亮粉／亮紅底改用深色字；白天把強調色壓深一點，白字才讀得清楚
+
+// 夜間（全站與各館）：亮色底上的字改深色
+:root { --on-accent: #140c2b; --on-red: #140c2b; }
+.theme-kaiju { --on-accent: #1a0e06; --on-red: #1a0e06; }
+.theme-mecha { --on-red: #140700; }
+.theme-space { --on-accent: #140c2b; --on-red: #140c2b; }
+.theme-gacha { --on-accent: #1f1029; --on-red: #1f1029; }
+
+// 白天：強調色壓深，白字
+:root[data-mode='day'] { --pink: #c2246c; --pink-dk: #9c1a55; --hot: #c22d45; --red: #c92c44; --green: #1d7a40; --hi: #9a3412; --on-accent: #fff; --on-red: #fff; }
+[data-mode='day'] .theme-kaiju { --accent: #9e3214; --pink: #9e3214; --hi: #9e3214; --hot: #9e3214; --on-accent: #fff; --on-red: #fff; }
+[data-mode='day'] .theme-mecha { --on-accent: #fff; --on-red: #fff; }
+[data-mode='day'] .theme-space { --on-accent: #fff; --on-red: #fff; }
+[data-mode='day'] .theme-gacha { --accent: #b8246f; --pink: #b8246f; --on-accent: #fff; --on-red: #fff; }
+
+.chip.on { color: var(--on-accent); small { color: inherit; } }
+.theme-space .chip.on { color: #fff; } // 粉紫漸層底維持白字（漸層較深）
+.chip.on.sale { color: var(--on-red); }
+.tag-sale, .price-tag { color: var(--on-red); }
+.news-cat.c-event { color: var(--on-accent); }
+.a-side nav a.active { color: var(--on-accent); }
+
+// 一番賞進度條：文字放在深色小標籤上，不管進度條填到哪裡都讀得清楚
+.kc-meter b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: auto; display: block; padding: 1px 8px; border-radius: 4px; background: rgba(10, 6, 24, .78); color: #fff; text-shadow: none; white-space: nowrap; }
+
+// 白天：開抽中標籤與統計改白字深綠底
+[data-mode='day'] .kc-status { color: #fff; }
+[data-mode='day'] .a-kstat.s-open { color: #fff; }
+// 怪獸館白天：主打標籤底色調亮，深色字
+[data-mode='day'] .theme-kaiju .tag-featured { background: #d0a04a; }
+
+// 首頁四館卡片與一番賞小卡的館別色：白天改深色版
+[data-mode='day'] {
+  .hall-card.hall-kaiju, .kuji-mini.hall-kaiju { --c: #b4501f; }
+  .hall-card.hall-mecha, .kuji-mini.hall-mecha { --c: #7a5c00; }
+  .hall-card.hall-space, .kuji-mini.hall-space { --c: #0e6a85; }
+  .hall-card.hall-gacha, .kuji-mini.hall-gacha { --c: #b8246f; }
+}
+
+// 文字中的連結：除了顏色再加底線，不只靠顏色辨識
+p a, .muted a, .info-lead a, .auth-alt a, .note a { text-decoration: underline; text-underline-offset: 3px; }
+
+// 特價標籤：閃爍改成亮度變化，不再降低透明度（降透明度時字會看不清）
+@keyframes sale-blink { 0%, 70% { filter: none; } 71%, 100% { filter: brightness(1.18); } }
+// 已售完的灰字：怪獸館日夜都調整到 4.5:1 以上
+.theme-kaiju { --stock-out: #a8987c; }
+[data-mode='day'] .theme-kaiju { --stock-out: #6b5c45; }
+// 新品標籤、消息分類：白天的深藍、深綠底配白字
+[data-mode='day'] .tag-new, [data-mode='day'] .news-cat.c-release, [data-mode='day'] .news-cat.c-restock { color: #fff; }
+// 扭蛋館白天的「有現貨」綠字、夜間的粉色按鈕
+[data-mode='day'] .theme-gacha { --green: #1f7a45; }
+.theme-gacha .btn-primary { color: var(--on-accent); }
+// 一番賞卡片「快抽完」提示：白天用深橘
+[data-mode='day'] .kc-hot { color: #9a4a00; }
+// 白天的次要文字再深一點（未讀通知的淡粉底上也夠清楚）
+:root[data-mode='day'] { --muted: #5d5172; }
+// 後台最新訂單：訂單編號連結加底線
+.a-recent a { text-decoration: underline; text-underline-offset: 3px; }
+// 扭蛋館：夜間「快抽完」改淺橘；白天特價紅與新品藍壓深
+.theme-gacha .kuji-card .kc-hot { color: #ffb37a; }
+[data-mode='day'] .theme-gacha .kuji-card .kc-hot { color: #b03a0a; }
+[data-mode='day'] .theme-gacha { --red: #c42a52; --cyan: #13699a; }
+[data-mode='day'] .theme-gacha { --hi: #b8246f; }

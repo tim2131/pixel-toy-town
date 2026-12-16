@@ -81,7 +81,7 @@ export default function Cart() {
             <ul className="cart-lines">
               {v.lines.map((l) => (
                 <li key={`${l.product.id}-${l.option?.id ?? 0}`} className={`cart-line hall-${l.product.hall}${l.problem ? ' bad' : ''}`}>
-                  <Link to={`/p/${l.product.id}`} className="cl-art"><ProductArt art={l.product.art} image={l.product.image} alt="" size="sm" /></Link>
+                  <Link to={`/p/${l.product.id}`} className="cl-art" tabIndex={-1} aria-hidden><ProductArt art={l.product.art} image={l.product.image} alt="" size="sm" /></Link>
                   <div className="cl-info">
                     <small>{HALL_INFO[l.product.hall].name}・{l.product.series}</small>
                     <Link to={`/p/${l.product.id}`} className="cl-name">{l.product.name}</Link>
