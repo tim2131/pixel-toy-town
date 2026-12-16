@@ -246,7 +246,7 @@ export const newsSchema = z.object({
   summary: z.string().trim().max(140, '摘要最多 140 個字').default(''),
   body: z.string().trim().min(10, '內文至少 10 個字').max(3000, '內文最多 3,000 個字'),
   hall: z.union([z.enum(HALLS), z.literal('')]).default(''),
-  link: z.union([z.string().trim().regex(/^\/[A-Za-z0-9/_?=&#.-]{0,119}$/, '連結請填站內路徑，例如 /hall/kaiju'), z.literal('')]).default(''),
+  link: z.union([z.string().trim().regex(/^\/(?!\/)[A-Za-z0-9/_?=&#.-]{0,119}$/, '連結請填站內路徑，例如 /hall/kaiju'), z.literal('')]).default(''),
   pinned: z.boolean().default(false),
   status: z.enum(['published', 'draft']),
   publishAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, '請選擇發布時間'),
@@ -257,7 +257,8 @@ export const contactSchema = z.object({
   name, email, topic: z.enum(Object.keys(MESSAGE_TOPICS) as [MessageTopic, ...MessageTopic[]], { message: '請選擇問題類型' }),
   orderNo: z.union([z.string().trim().toUpperCase().regex(/^PT\d{10,12}$/, '訂單編號格式不正確，例如 PT2612160001'), z.literal('')]).default(''),
   body: z.string().trim().min(10, '內容至少 10 個字').max(1000, '內容最多 1,000 個字'),
-  website: z.string().max(0).optional(),
+  // 隱藏欄位（防機器人）：有填就假裝成功、不存，所以這裡不能擋，否則機器人會知道被抓到
+  website: z.string().max(500).optional(),
 })
 export const replySchema = z.object({ reply: z.string().trim().min(2, '請輸入回覆內容').max(1000), status: z.enum(['new', 'done']) })
 
