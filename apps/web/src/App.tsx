@@ -1,0 +1,68 @@
+import { lazy, Suspense, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
+import { SessionProvider, useSession } from './lib/session'
+import { ToastProvider } from './lib/toast'
+import { TransitionProvider } from './components/Transition'
+import { PicoProvider } from './components/Pico'
+import { Layout } from './components/Layout'
+import { Loading } from './components/ui'
+import { picoUrl } from './pixel/sprites'
+import Home from './pages/Home'
+
+const Hall = lazy(() => import('./pages/Hall'))
+const Product = lazy(() => import('./pages/Product'))
+const Shop = lazy(() => import('./pages/Shop'))
+const KujiList = lazy(() => import('./pages/KujiList'))
+const Kuji = lazy(() => import('./pages/Kuji'))
+const Cart = lazy(() => import('./pages/Cart'))
+const Checkout = lazy(() => import('./pages/Checkout'))
+const Auth = lazy(() => import('./pages/Auth'))
+const My = lazy(() => import('./pages/my/My'))
+const Admin = lazy(() => import('./pages/admin/Admin'))
+const NotFound = lazy(() => import('./pages/NotFound'))
+
+function Splash() {
+  return <div className="splash"><img src={picoUrl(8)} alt="" width={96} height={96} /><b>PIXEL TOY TOWN</b><span>讀取中…</span></div>
+}
+
+function RequireLogin({ children, role }: { children: ReactNode; role?: 'admin' }) {
+  const { me } = useSession()
+  const loc = useLocation()
+  if (!me) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />
+  if (role && me.role !== role) return <Navigate to="/" replace />
+  return <>{children}</>
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <SessionProvider splash={<Splash />}>
+        <ToastProvider>
+          <TransitionProvider>
+            <PicoProvider>
+              <Suspense fallback={<Loading />}>
+                <Routes>
+                  <Route path="/admin/*" element={<RequireLogin role="admin"><Admin /></RequireLogin>} />
+                  <Route element={<Layout />}>
+                    <Route index element={<Home />} />
+                    <Route path="hall/:hall" element={<Hall />} />
+                    <Route path="p/:id" element={<Product />} />
+                    <Route path="shop" element={<Shop />} />
+                    <Route path="kuji" element={<KujiList />} />
+                    <Route path="kuji/:id" element={<Kuji />} />
+                    <Route path="cart" element={<Cart />} />
+                    <Route path="checkout" element={<RequireLogin><Checkout /></RequireLogin>} />
+                    <Route path="login" element={<Auth mode="login" />} />
+                    <Route path="register" element={<Auth mode="register" />} />
+                    <Route path="my/*" element={<RequireLogin><My /></RequireLogin>} />
+                    <Route path="*" element={<NotFound />} />
+                  </Route>
+                </Routes>
+              </Suspense>
+            </PicoProvider>
+          </TransitionProvider>
+        </ToastProvider>
+      </SessionProvider>
+    </BrowserRouter>
+  )
+}

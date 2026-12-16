@@ -38,18 +38,4 @@ export function useFetch<T>(fn: () => Promise<T>, deps: unknown[]) {
   return { data, error, loading, reload: load, setData }
 }
 
-export function useMedia(q: string) {
-  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
-  useEffect(() => { const mq = window.matchMedia(q); const f = () => setM(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f) }, [q])
-  return m
-}
-
-export function useTitle(t: string) { useEffect(() => { document.title = t ? `${t}｜資安技能學院` : '資安技能學院 CyberSkills Academy' }, [t]) }
-
-export function useScrolled(px = 12) {
-  const [s, setS] = useState(false)
-  useEffect(() => { const f = () => setS(window.scrollY > px); f(); window.addEventListener('scroll', f, { passive: true }); return () => window.removeEventListener('scroll', f) }, [px])
-  return s
-}
-
-export const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export function useTitle(t: string) { useEffect(() => { document.title = t ? `${t}｜像素玩具城` : '像素玩具城 PIXEL TOY TOWN' }, [t]) }

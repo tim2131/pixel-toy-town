@@ -1,0 +1,438 @@
+// 主題館：四種畫風的整站主題（頁首、頁尾、手機導覽、按鈕、卡片、表單一起換）× 日夜兩種配色
+// 原則：位置與操作完全不變，只換「材質」；顏色全部走 token，切換館別或日夜時淡入，不會一下子跳色
+
+.app { background: var(--bg); color: var(--text); transition: background-color .35s ease, color .35s ease; }
+.hud, .foot, .tabbar, .p-card, .btn, .chip, .px-box { transition: background-color .35s ease, border-color .35s ease, color .35s ease; }
+body { transition: background-color .35s ease; }
+.logo .logo-mark { color: var(--logo); }
+.logo-svg { display: block; }
+
+$cut: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+$cut-sm: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+
+/* ------------------------------------------------------------------ 色票：各館 × 日夜 */
+// 怪獸館・夜：新聞片暗房（深褐、舊金、火光橘）
+@mixin kaiju-night {
+  --bg: #17130f; --bg-2: #201a14; --panel: #29221a; --panel-2: #342b21; --line: #5c4b37; --ink: #0b0806;
+  --text: #f0e6d0; --muted: #b8a888; --accent: #d4632c; --pink: #c8452c; --red: #d4512f; --yellow: #e9c46a; --cyan: #e9c46a; --green: #a9c47f;
+  --hi: #e9c46a; --hot: #f08a60; --logo: #d9b67a; --on-accent: #fff;
+  --hud-bg: rgba(23, 19, 15, .96); --bar-bg: rgba(18, 15, 11, .98); --foot-bg: #120f0b; --menu-bg: #201a14; --rule: #b8a888;
+  --field-bg: #120f0b; --placeholder: #8a7a60; --art-bg: #1c1712; --card-sh: 0 14px 30px rgba(0, 0, 0, .5);
+  --sale: #e9c46a; --sale-sh: 0 2px 0 #000; --tag-out-bg: #3a3127; --tag-out: #c7b796;
+  --stock-low: #e9c46a; --stock-out: #8f8068; --stock-info: #d9b67a; --disabled-bg: #3a3127; --disabled: #8f8068;
+  color-scheme: dark;
+}
+// 怪獸館・日：泛黃號外報紙（米黃紙、油墨黑、朱紅）
+@mixin kaiju-day {
+  --bg: #ece2cb; --bg-2: #e2d5b7; --panel: #f5eddb; --panel-2: #e9dcc0; --line: #b5a07c; --ink: #2a2018;
+  --text: #241b13; --muted: #6a5940; --accent: #b23a17; --pink: #b23a17; --red: #b23a17; --yellow: #a8741a; --cyan: #8a3412; --green: #4d6b2a;
+  --hi: #b23a17; --hot: #b23a17; --logo: #3b2d20; --on-accent: #fff;
+  --hud-bg: rgba(236, 226, 203, .97); --bar-bg: rgba(236, 226, 203, .98); --foot-bg: #e2d5b7; --menu-bg: #f5eddb; --rule: #2a2018;
+  --field-bg: #f8f2e3; --placeholder: #9a8868; --art-bg: #e6dabd; --card-sh: 0 12px 26px rgba(60, 40, 20, .22);
+  --sale: #b23a17; --sale-sh: none; --tag-out-bg: #d8cbb0; --tag-out: #5e4f3a;
+  --stock-low: #a8541a; --stock-out: #8a7a62; --stock-info: #6b4a1f; --disabled-bg: #d8cbb0; --disabled: #8a7a62;
+  color-scheme: light;
+}
+// 機甲館・夜：駕駛艙 HUD（深鋼藍、青綠、警示橘）
+@mixin mecha-night {
+  --bg: #0b1017; --bg-2: #10171f; --panel: #141d28; --panel-2: #1b2735; --line: #2b3d52; --ink: #04070b;
+  --text: #e7eef6; --muted: #8fa4b9; --accent: #f97316; --pink: #f97316; --red: #ff4d4d; --yellow: #facc15; --cyan: #38f8dc; --green: #86efac;
+  --hi: #38f8dc; --hot: #f97316; --logo: #eef2f6; --on-accent: #140700;
+  --hud-bg: rgba(9, 13, 19, .96); --bar-bg: rgba(7, 11, 16, .98); --foot-bg: #070b10; --menu-bg: #0e151e; --rule: rgba(56, 248, 220, .4);
+  --field-bg: #070b10; --placeholder: #5d7088; --art-bg: #0d141c; --grid: rgba(56, 248, 220, .07);
+  --sale: #facc15; --sale-sh: 0 0 12px rgba(250, 204, 21, .45); --tag-out-bg: #243142; --tag-out: #9fb1c4;
+  --stock-low: #facc15; --stock-out: #6b7d91; --stock-info: #38f8dc; --disabled-bg: #243142; --disabled: #6b7d91;
+  color-scheme: dark;
+}
+// 機甲館・日：白色整備廠（冷白、鋼灰、橘、深青）
+@mixin mecha-day {
+  --bg: #eef1f4; --bg-2: #e1e6ec; --panel: #ffffff; --panel-2: #f2f5f8; --line: #c2ccd7; --ink: #18212c;
+  --text: #16202b; --muted: #576476; --accent: #e5560b; --pink: #e5560b; --red: #d92d2d; --yellow: #b8860b; --cyan: #0b7f76; --green: #1f7a45;
+  --hi: #0b7f76; --hot: #e5560b; --logo: #e5560b; --on-accent: #fff;
+  --hud-bg: rgba(255, 255, 255, .96); --bar-bg: rgba(255, 255, 255, .98); --foot-bg: #e1e6ec; --menu-bg: #fff; --rule: rgba(11, 127, 118, .45);
+  --field-bg: #fff; --placeholder: #8a96a6; --art-bg: #f2f5f8; --grid: rgba(11, 127, 118, .08);
+  --sale: #d9480f; --sale-sh: none; --tag-out-bg: #dde3ea; --tag-out: #4d5a6b;
+  --stock-low: #b45309; --stock-out: #7d8898; --stock-info: #0b7f76; --disabled-bg: #dde3ea; --disabled: #7d8898;
+  color-scheme: light;
+}
+// 太空館・夜：霓虹星空（深紫、洋紅、青）
+@mixin space-night {
+  --bg: #07051a; --bg-2: #0d0a28; --panel: #140f38; --panel-2: #1e174d; --line: #3a2f7a; --ink: #030210;
+  --text: #f3edff; --muted: #aaa0d8; --accent: #ff4fa3; --pink: #ff4fa3; --red: #ff5c8a; --yellow: #ffd08a; --cyan: #4ff0e0; --green: #7cf2c4;
+  --hi: #4ff0e0; --hot: #ff4fa3; --logo: #4ff0e0; --on-accent: #fff; --violet: #a855f7;
+  --hud-bg: rgba(7, 5, 26, .9); --bar-bg: rgba(7, 5, 26, .95); --menu-bg: rgba(13, 10, 40, .97); --rule: rgba(79, 240, 224, .35);
+  --foot-bg: linear-gradient(#07051a, #1b0b3d 70%, #46145e); --star: #fff;
+  --field-bg: rgba(13, 10, 40, .8); --placeholder: #7468a8; --art-bg: radial-gradient(circle at 50% 120%, rgba(255, 79, 163, .35), transparent 60%), radial-gradient(circle at 50% 50%, #1e174d, #0d0a28);
+  --glow: 0 0 14px rgba(255, 79, 163, .45); --glow-c: 0 0 12px rgba(79, 240, 224, .45);
+  --sale: #ffd08a; --sale-sh: 0 0 14px rgba(255, 79, 163, .7); --tag-out-bg: #2a2360; --tag-out: #b9b0e6;
+  --stock-low: #ffd08a; --stock-out: #8a80b8; --stock-info: #4ff0e0; --disabled-bg: #2a2360; --disabled: #8a80b8;
+  color-scheme: dark;
+}
+// 太空館・日：復古科幻海報（蜜桃米色、海軍藍、洋紅、橘）
+@mixin space-day {
+  --bg: #fbefe7; --bg-2: #f6e1d6; --panel: #fffaf6; --panel-2: #fbe8de; --line: #e3bcae; --ink: #24174a;
+  --text: #24174a; --muted: #6c5a86; --accent: #d02f6e; --pink: #d02f6e; --red: #d02f4e; --yellow: #c2410c; --cyan: #0e7480; --green: #1f7a52;
+  --hi: #d02f6e; --hot: #d02f6e; --logo: #24174a; --on-accent: #fff; --violet: #7c3aed;
+  --hud-bg: rgba(251, 239, 231, .94); --bar-bg: rgba(251, 239, 231, .98); --menu-bg: #fffaf6; --rule: rgba(208, 47, 110, .45);
+  --foot-bg: linear-gradient(#fbefe7, #f8cdbd 70%, #ee9fb2); --star: #24174a;
+  --field-bg: #fff; --placeholder: #9c8aa8; --art-bg: radial-gradient(circle at 50% 120%, rgba(208, 47, 110, .2), transparent 60%), radial-gradient(circle at 50% 40%, #fff5ee, #f6e1d6);
+  --glow: 0 6px 18px rgba(208, 47, 110, .28); --glow-c: 0 6px 18px rgba(14, 116, 128, .22);
+  --sale: #d02f6e; --sale-sh: none; --tag-out-bg: #eadbd4; --tag-out: #5c4a70;
+  --stock-low: #b45309; --stock-out: #8c7c98; --stock-info: #0e7480; --disabled-bg: #eadbd4; --disabled: #8c7c98;
+  color-scheme: light;
+}
+// 扭蛋館・日：粉彩糖果（白、粉紅、奶黃、莓紫描邊）
+@mixin gacha-day {
+  --bg: #fff6fb; --bg-2: #ffeaf4; --panel: #ffffff; --panel-2: #fff0f7; --line: #f3c4dc; --ink: #5b3a5e;
+  --text: #46294a; --muted: #85688a; --accent: #ff5fae; --pink: #ff5fae; --red: #f43f6e; --yellow: #ffc93c; --cyan: #1b7fb8; --green: #2f9e57;
+  --hi: #e0237a; --hot: #f43f6e; --logo: #ff5fae; --on-accent: #fff;
+  --hud-bg: #fff; --hud-solid: #fff; --bar-bg: rgba(255, 255, 255, .97); --foot-bg: #ffe1ef; --menu-bg: #fff; --rule: #f3c4dc;
+  --field-bg: #fff; --placeholder: #b49ab6; --art-bg: radial-gradient(circle at 30% 25%, #fff 0 18%, transparent 19%), radial-gradient(circle, #fff 2px, transparent 2.5px) 0 0 / 16px 16px, #ffeaf4;
+  --soft: 0 4px 0 rgba(91, 58, 94, .18); --dot-hi: #ffd1e8;
+  --sale: #f0287a; --sale-sh: 2px 2px 0 #ffd1e8; --tag-out-bg: #eee3ea; --tag-out: #7a6a7c;
+  --stock-low: #c2410c; --stock-out: #8f8392; --stock-info: #1d6fb8; --disabled-bg: #eee3ea; --disabled: #a993ab;
+  color-scheme: light;
+}
+// 扭蛋館・夜：深莓色＋糖果霓虹（描邊改成粉紫亮線）
+@mixin gacha-night {
+  --bg: #1f1029; --bg-2: #2a1636; --panel: #2e1a3c; --panel-2: #3a2249; --line: #5e3c70; --ink: #e3a9f0;
+  --text: #ffeaf6; --muted: #c9a6d2; --accent: #ff6fbd; --pink: #ff6fbd; --red: #ff5c8a; --yellow: #ffd56b; --cyan: #7fd8ff; --green: #9be7a8;
+  --hi: #ffd56b; --hot: #ff8fc8; --logo: #ff8fc8; --on-accent: #2a0b1f;
+  --hud-bg: #1f1029; --hud-solid: #1f1029; --bar-bg: rgba(31, 16, 41, .97); --foot-bg: #2a1636; --menu-bg: #2e1a3c; --rule: #5e3c70;
+  --field-bg: #1a0c22; --placeholder: #9a7aa6; --art-bg: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .12) 0 18%, transparent 19%), radial-gradient(circle, rgba(255, 143, 200, .18) 2px, transparent 2.5px) 0 0 / 16px 16px, #2a1636;
+  --soft: 0 4px 0 rgba(0, 0, 0, .35); --dot-hi: #5e3c70;
+  --sale: #ffd56b; --sale-sh: 0 0 12px rgba(255, 111, 189, .6); --tag-out-bg: #3a2249; --tag-out: #c9a6d2;
+  --stock-low: #ffd56b; --stock-out: #9a7aa6; --stock-info: #7fd8ff; --disabled-bg: #3a2249; --disabled: #9a7aa6;
+  color-scheme: dark;
+}
+
+.theme-kaiju { @include kaiju-night; } [data-mode='day'] .theme-kaiju { @include kaiju-day; }
+.theme-mecha { @include mecha-night; } [data-mode='day'] .theme-mecha { @include mecha-day; }
+.theme-space { @include space-night; } [data-mode='day'] .theme-space { @include space-day; }
+.theme-gacha { @include gacha-night; } [data-mode='day'] .theme-gacha { @include gacha-day; }
+
+/* body 底色跟著走（下拉回彈、瀏海安全區不露出別的顏色） */
+body:has(.theme-kaiju) { background: #17130f; } [data-mode='day'] body:has(.theme-kaiju) { background: #ece2cb; }
+body:has(.theme-mecha) { background: #0b1017; } [data-mode='day'] body:has(.theme-mecha) { background: #eef1f4; }
+body:has(.theme-space) { background: #07051a; } [data-mode='day'] body:has(.theme-space) { background: #fbefe7; }
+body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.theme-gacha) { background: #fff6fb; }
+
+/* ================================================================== 怪獸館：新聞片／號外報紙 */
+.theme-kaiju {
+  --f-head: 'Noto Serif TC', 'Songti TC', serif;
+  .hud { border-bottom: 0; box-shadow: none;
+    &::after { content: ''; position: absolute; left: 0; right: 0; bottom: -7px; height: 7px; border-top: 3px solid var(--rule); border-bottom: 1px solid var(--rule); opacity: .75; pointer-events: none; }
+  }
+  .logo .logo-mark { background: transparent; border: 0; }
+  .logo .logo-text b { font-family: var(--f-head); font-size: 14px; font-weight: 900; letter-spacing: .14em; color: var(--text); }
+  .logo .logo-text small { font-family: var(--f-head); font-weight: 700; color: var(--muted); font-size: 12px; letter-spacing: .3em; }
+  .hud-link { font-family: var(--f-head); font-weight: 700; font-size: 15px; letter-spacing: .08em; &.active { box-shadow: inset 0 -2px 0 var(--hi); } }
+  .search { border: 1px solid var(--line); box-shadow: none; button { border-left: 1px solid var(--line); background: transparent; } &:focus-within { border-color: var(--hi); box-shadow: none; } }
+  .hud-icon, .hud-login { border: 1px solid var(--line); box-shadow: none; background: transparent; border-radius: 2px; }
+  .hud-cart { background: var(--accent); border-color: var(--accent); }
+  .hud-count { font-family: var(--f-head); font-size: 11px; font-weight: 900; border: 1px solid var(--ink); border-radius: 50%; }
+  .hud-menu { background: var(--menu-bg); border: 1px solid var(--line); box-shadow: var(--card-sh); a b { font-family: var(--f-head); font-weight: 700; } a:hover { background: var(--panel-2); } }
+  .hall-dot::before { border-radius: 50%; border-width: 1px; }
+  .foot { border-top: 0; box-shadow: none;
+    &::before { content: '— 本 報 訊 —'; display: block; text-align: center; padding: 18px 0 0; font-family: var(--f-head); font-weight: 900; letter-spacing: .5em; color: var(--muted); font-size: 13px; border-top: 3px double var(--rule); }
+  }
+  .foot-inner { nav b { font-family: var(--f-head); font-weight: 900; color: var(--text); letter-spacing: .2em; } .foot-note { border-top: 1px solid var(--line); } }
+  .tabbar { border-top: 3px double var(--rule); box-shadow: none; a { font-family: var(--f-head); font-weight: 700; &.active { color: var(--hi); } } }
+  .tab-count { border-radius: 50%; border-width: 1px; font-family: var(--f-head); font-size: 10px; }
+  .pico-fab { background: #f0e6cf; border: 2px solid #5c4b37; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); color: #2a2019; font-family: var(--f-head); font-weight: 700; img { filter: sepia(.9) saturate(.7); } }
+  .btn { border: 1px solid rgba(0, 0, 0, .5); box-shadow: 0 2px 0 rgba(0, 0, 0, .35); border-radius: 2px; font-family: var(--f-head); font-weight: 700; letter-spacing: .1em; text-shadow: none;
+    &:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+  }
+  .btn-ghost { --b: transparent; --t: var(--text); border-color: var(--line); }
+  .btn-gold { --b: #e9c46a; --t: #241a0c; }
+  .btn-plain { border-color: transparent; box-shadow: none; --t: var(--hi); }
+  .px-box { background: var(--panel); border: 1px solid var(--line); box-shadow: var(--card-sh); }
+  .px-title { font-family: var(--f-head); font-weight: 900; text-shadow: none; letter-spacing: .12em; }
+  .p-card { border: 1px solid var(--line); box-shadow: none; transition: transform .2s ease, box-shadow .2s ease; &:hover { transform: translateY(-4px); box-shadow: var(--card-sh); } }
+  .p-card-art { border-bottom: 1px solid var(--line); .p-art { filter: sepia(.35) contrast(1.05); } }
+  .p-card-name { font-family: var(--f-head); }
+  .tag { border: 1px solid rgba(0, 0, 0, .4); border-radius: 2px; font-family: var(--f-head); font-weight: 700; }
+  .on-sale .price-now, .on-sale.lg .price-now { font-family: var(--f-head); font-weight: 900; text-shadow: var(--sale-sh); animation: none; }
+  .price-now { font-family: var(--f-head); font-weight: 700; }
+  .price-tag { font-family: var(--f-head); font-weight: 900; font-size: 11px; border-width: 1px; animation: none; }
+  .input, .field input, .field select, .field textarea { border: 1px solid var(--line); box-shadow: none; border-radius: 2px; &:focus { border-color: var(--hi); box-shadow: none; } }
+  .pager button { border: 1px solid var(--line); font-family: var(--f-head); border-radius: 2px; }
+}
+[data-mode='day'] .theme-kaiju {
+  // 白天：報紙質感，加一層紙紋
+  background-image: radial-gradient(rgba(90, 60, 30, .05) 1px, transparent 1.2px); background-size: 5px 5px;
+  .p-card { background: var(--panel); }
+  .hud-cart { color: #fff; }
+}
+
+/* ================================================================== 機甲館：格納庫＋駕駛艙 HUD */
+.theme-mecha {
+  --f-head: 'Chakra Petch', 'Noto Sans TC', 'PingFang TC', sans-serif;
+  .hud { border-bottom: 1px solid var(--rule); box-shadow: none;
+    &::after { content: ''; position: absolute; left: 0; right: 0; bottom: -5px; height: 4px; background: repeating-linear-gradient(-45deg, #facc15 0 8px, #1a1a1a 8px 16px); pointer-events: none; }
+  }
+  .logo .logo-mark { background: transparent; border: 0; }
+  .logo .logo-text b { font-family: var(--f-head); font-size: 14px; font-weight: 700; letter-spacing: .12em; color: var(--hi); }
+  .logo .logo-text small { font-family: var(--f-head); font-weight: 700; color: var(--muted); font-size: 12px; letter-spacing: .2em; }
+  .hud-link { font-family: var(--f-head); font-weight: 700; font-size: 15px; letter-spacing: .06em; &.active { box-shadow: inset 0 -2px 0 var(--hi); } }
+  .search { border: 1px solid var(--line); box-shadow: none; clip-path: $cut-sm; button { border-left: 1px solid var(--line); background: transparent; } &:focus-within { border-color: var(--hi); box-shadow: none; } }
+  .hud-icon, .hud-login { border: 1px solid var(--line); background: var(--panel); box-shadow: none; clip-path: $cut-sm; }
+  .hud-cart { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .hud-count { font-family: var(--f-head); font-weight: 700; font-size: 11px; border: 1px solid var(--ink); background: var(--hi); color: var(--bg); }
+  .hud-menu { background: var(--menu-bg); border: 1px solid var(--hi); box-shadow: 0 12px 30px rgba(0, 0, 0, .3); clip-path: $cut; a b { font-family: var(--f-head); font-weight: 700; } a:hover { background: var(--panel-2); } }
+  .foot { border-top: 0; box-shadow: none; position: relative;
+    &::before { content: ''; display: block; height: 6px; background: repeating-linear-gradient(-45deg, #facc15 0 10px, #1a1a1a 10px 20px); }
+    &::after { content: 'HANGAR 07 // ALL SYSTEMS NOMINAL'; position: absolute; right: var(--gutter); top: 18px; font: 700 11px var(--f-head); letter-spacing: .2em; color: var(--hi); opacity: .7; }
+  }
+  .foot-inner { nav b { font-family: var(--f-head); font-weight: 700; color: var(--hi); letter-spacing: .1em; } .foot-note { border-top: 1px solid var(--line); } }
+  .tabbar { border-top: 1px solid var(--rule); box-shadow: none; a { font-family: var(--f-head); font-weight: 700; &.active { color: var(--hi); } } }
+  .tab-count { background: var(--accent); border-width: 1px; font-family: var(--f-head); font-size: 10px; }
+  .pico-fab { background: var(--panel); color: var(--text); border: 1px solid var(--hi); border-radius: 0; clip-path: $cut; box-shadow: none; font-family: var(--f-head); font-weight: 700; }
+  .btn { border: 0; border-radius: 0; clip-path: $cut-sm; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25); font-family: var(--f-head); font-weight: 700; letter-spacing: .08em; text-shadow: none;
+    &:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+  }
+  .btn-ghost { --b: var(--panel-2); --t: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .btn-gold { --b: #facc15; --t: #1a1300; }
+  .btn-plain { --t: var(--hi); clip-path: none; box-shadow: none; }
+  .px-box { background: var(--panel); border: 1px solid var(--line); box-shadow: none; clip-path: $cut; }
+  .px-title { font-family: var(--f-head); font-weight: 700; text-shadow: none; letter-spacing: .06em; &::before { content: '//'; color: var(--accent); margin-right: .4em; } }
+  .p-card { border: 1px solid var(--line); box-shadow: none; clip-path: $cut; transition: transform .18s ease, border-color .18s ease; &:hover { transform: translateY(-3px); border-color: var(--hi); } }
+  .p-card-art { border-bottom: 1px solid var(--line); background: linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 100% 16px, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 16px 100%, var(--art-bg); }
+  .p-card-name { font-family: var(--f-head); }
+  .tag { border: 0; clip-path: $cut-sm; font-family: var(--f-head); font-weight: 700; padding: 4px 8px 3px; }
+  .on-sale .price-now, .on-sale.lg .price-now { font-family: var(--f-head); font-weight: 700; text-shadow: var(--sale-sh); animation: none; }
+  .price-now { font-family: var(--f-head); font-weight: 700; }
+  .price-tag { font-family: var(--f-head); font-weight: 700; font-size: 11px; border: 0; clip-path: $cut-sm; animation: none; }
+  .input, .field input, .field select, .field textarea { border: 1px solid var(--line); box-shadow: none; &:focus { border-color: var(--hi); box-shadow: none; } }
+  .pager button { border: 1px solid var(--line); font-family: var(--f-head); clip-path: $cut-sm; }
+}
+[data-mode='day'] .theme-mecha .logo .logo-text b { color: var(--text); }
+
+/* ================================================================== 太空館：復古科幻海報 */
+.theme-space {
+  --f-head: 'Orbitron', 'Noto Sans TC', 'PingFang TC', sans-serif;
+  .hud { backdrop-filter: blur(10px); border-bottom: 0; box-shadow: none;
+    &::after { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: linear-gradient(90deg, transparent, var(--accent) 20%, var(--cyan) 80%, transparent); pointer-events: none; }
+  }
+  .logo .logo-mark { background: transparent; border: 0; }
+  .logo .logo-text b { font-family: var(--f-head); font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--hi); }
+  .logo .logo-text small { color: var(--muted); font-size: 12px; letter-spacing: .3em; font-family: var(--f-body); }
+  .hud-link { font-family: var(--f-body); font-weight: 600; font-size: 15px; letter-spacing: .08em; &.active { box-shadow: inset 0 -2px 0 var(--hi); } }
+  .search { border: 1px solid var(--line); border-radius: 999px; overflow: hidden; box-shadow: none; button { border-left: 0; background: transparent; } &:focus-within { border-color: var(--hi); box-shadow: var(--glow-c); } }
+  .hud-icon, .hud-login { border: 1px solid var(--line); background: var(--panel); box-shadow: none; border-radius: 999px; }
+  .hud-cart { background: linear-gradient(135deg, var(--accent), var(--violet)); border-color: transparent; color: #fff; box-shadow: var(--glow); }
+  .hud-count { background: var(--cyan); color: var(--bg); border: 0; border-radius: 999px; font-family: var(--f-head); font-size: 10px; }
+  .hud-menu { background: var(--menu-bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 40px rgba(0, 0, 0, .35); a { border-radius: 10px; &:hover { background: var(--panel-2); } } }
+  .hall-dot::before { border-radius: 50%; border: 0; box-shadow: 0 0 8px var(--c); }
+  .foot { background: radial-gradient(1px 1px at 20% 30%, var(--star) 50%, transparent 51%) 0 0 / 220px 140px, radial-gradient(1px 1px at 70% 60%, var(--star) 50%, transparent 51%) 0 0 / 300px 180px, var(--foot-bg);
+    border-top: 0; box-shadow: none; position: relative;
+    &::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent) 20%, var(--cyan) 80%, transparent); }
+  }
+  .foot-inner { nav b { font-family: var(--f-body); font-weight: 700; color: var(--hi); letter-spacing: .12em; } .foot-note { border-top: 1px solid var(--line); } }
+  .tabbar { backdrop-filter: blur(10px); border-top: 1px solid var(--rule); box-shadow: none; a { font-family: var(--f-body); font-weight: 600; &.active { color: var(--hi); } } }
+  .tab-count { border: 0; border-radius: 999px; font-family: var(--f-head); font-size: 9px; }
+  .pico-fab { background: var(--panel); color: var(--text); border: 1px solid var(--hi); box-shadow: var(--glow-c); font-family: var(--f-body); font-weight: 600; }
+  .btn { border: 0; border-radius: 999px; box-shadow: none; font-family: var(--f-body); font-weight: 700; letter-spacing: .08em; text-shadow: none; padding-inline: 22px;
+    background: linear-gradient(135deg, var(--b), color-mix(in srgb, var(--b), var(--violet) 45%));
+    &:hover { box-shadow: var(--glow); }
+    &:active:not(:disabled) { transform: scale(.97); box-shadow: none; }
+    &:disabled { background: var(--disabled-bg); }
+  }
+  .btn-ghost { --b: transparent; --t: var(--text); background: transparent; box-shadow: inset 0 0 0 1px var(--line); &:hover { box-shadow: inset 0 0 0 1px var(--hi), var(--glow-c); } }
+  .btn-gold { --b: #ffd08a; --t: #2a0f1f; background: linear-gradient(135deg, #ffd08a, #ff8fb1); }
+  .btn-plain { background: transparent; --t: var(--hi); &:hover { box-shadow: none; } }
+  .px-box { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 16px 40px rgba(0, 0, 0, .25); }
+  .px-title { font-family: var(--f-body); font-weight: 800; letter-spacing: .1em; text-shadow: var(--glow); }
+  .p-card { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: none; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    &:hover { transform: translateY(-4px); border-color: var(--hi); box-shadow: var(--glow-c); }
+  }
+  .p-card-art { border-bottom: 1px solid var(--line); }
+  .tag { border: 0; border-radius: 999px; padding: 4px 8px 3px; font-weight: 700; font-family: var(--f-body); }
+  .on-sale .price-now, .on-sale.lg .price-now { font-family: var(--f-head); font-weight: 700; text-shadow: var(--sale-sh); animation: none; }
+  .price-now { font-family: var(--f-head); font-weight: 700; font-size: 18px; }
+  .price-tag { border: 0; border-radius: 999px; font-family: var(--f-head); font-size: 10px; background: linear-gradient(90deg, var(--accent), var(--violet)); animation: none; }
+  .input, .field input, .field select, .field textarea { border: 1px solid var(--line); box-shadow: none; border-radius: 12px; &:focus { border-color: var(--hi); box-shadow: var(--glow-c); } }
+  .pager button { border: 1px solid var(--line); border-radius: 999px; font-family: var(--f-head); }
+}
+
+/* ================================================================== 扭蛋館：糖果手繪 Q 版 */
+.theme-gacha {
+  --f-head: 'Huninn', 'Noto Sans TC', 'PingFang TC', sans-serif;
+  font-family: var(--f-head);
+  .hud { border-bottom: 0; box-shadow: none;
+    // 扇貝花邊
+    &::after { content: ''; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px; pointer-events: none;
+      background: radial-gradient(circle at 10px 0, var(--hud-solid) 9px, transparent 10px) 0 0 / 20px 10px repeat-x; }
+  }
+  .logo .logo-mark { background: transparent; border: 0; }
+  .logo .logo-text b { font-family: var(--f-head); font-size: 15px; letter-spacing: .06em; color: var(--accent); }
+  .logo .logo-text small { font-family: var(--f-head); font-size: 13px; color: var(--muted); }
+  .hud-link { font-family: var(--f-head); font-size: 16px; border-radius: 999px; &:hover { color: var(--hi); background: var(--bg-2); } &.active { box-shadow: none; background: var(--bg-2); } }
+  .search { border: 3px solid var(--ink); border-radius: 999px; overflow: hidden; box-shadow: var(--soft); button { border-left: 0; background: var(--bg-2); color: var(--ink); } &:focus-within { box-shadow: 0 0 0 4px rgba(255, 95, 174, .3); } }
+  .hud-icon, .hud-login { border: 3px solid var(--ink); border-radius: 50%; background: var(--panel); color: var(--text); box-shadow: var(--soft); &:hover, &.on { color: var(--hi); } }
+  .hud-login { border-radius: 999px; padding-inline: 14px; }
+  .hud-me span { color: var(--hi); font-family: var(--f-head); }
+  .hud-cart { background: var(--accent); color: #fff; }
+  .hud-count { background: var(--yellow); color: #4a2e00; border: 2px solid var(--ink); border-radius: 999px; font-family: var(--f-head); font-size: 12px; }
+  .hud-menu { background: var(--menu-bg); border: 3px solid var(--ink); border-radius: 20px; box-shadow: var(--soft); a { border-radius: 12px; &:hover { background: var(--bg-2); } b { font-family: var(--f-head); } } }
+  .hall-dot::before { border-radius: 50%; }
+  .foot { border-top: 0; box-shadow: none; position: relative; margin-top: 64px;
+    &::before { content: ''; position: absolute; left: 0; right: 0; top: -12px; height: 12px; background: radial-gradient(circle at 12px 12px, var(--foot-bg) 11px, transparent 12px) 0 0 / 24px 12px repeat-x; }
+  }
+  .foot-inner { nav b { font-family: var(--f-head); color: var(--hi); } .foot-note { border-top: 2px dashed var(--rule); } }
+  .tabbar { border-top: 3px solid var(--ink); box-shadow: none; a { font-family: var(--f-head); &.active { color: var(--hi); } } }
+  .tab-count { background: var(--accent); border-radius: 999px; font-family: var(--f-head); font-size: 10px; }
+  .pico-fab { background: var(--panel); border: 3px solid var(--ink); box-shadow: var(--soft); color: var(--text); font-family: var(--f-head); }
+  .btn { border: 3px solid var(--ink); border-radius: 999px; font-family: var(--f-head); font-size: 16px; letter-spacing: .04em; text-shadow: none;
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .12), inset 0 3px 0 rgba(255, 255, 255, .4), var(--soft);
+    &:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); }
+  }
+  .btn-ghost { --b: var(--panel); --t: var(--text); }
+  .btn-gold { --b: #ffc93c; --t: #4a2e00; }
+  .btn-plain { --b: transparent; --t: var(--cyan); border-color: transparent; box-shadow: none; }
+  .px-box { background: var(--panel); border: 3px solid var(--ink); border-radius: 22px; box-shadow: var(--soft); }
+  .px-title { font-family: var(--f-head); text-shadow: 3px 3px 0 var(--dot-hi); }
+  .p-card { border: 3px solid var(--ink); border-radius: 22px; overflow: hidden; box-shadow: var(--soft); transition: transform .25s cubic-bezier(.34, 1.56, .64, 1);
+    &:hover { transform: translateY(-5px) rotate(-.6deg); }
+  }
+  .p-card-art { border-bottom: 3px solid var(--ink); }
+  .p-card-name { font-family: var(--f-head); font-weight: 400; font-size: 17px; }
+  .tag { border: 2px solid var(--ink); border-radius: 999px; font-family: var(--f-head); padding: 4px 8px 3px; }
+  .price-now { font-family: var(--f-head); }
+  .on-sale .price-now, .on-sale.lg .price-now { font-family: var(--f-head); text-shadow: var(--sale-sh); animation: none; }
+  .price-tag { border-radius: 999px; border: 2px solid var(--ink); font-family: var(--f-head); font-size: 12px; animation: none; }
+  .input, .field input, .field select, .field textarea { border: 3px solid var(--ink); border-radius: 16px; box-shadow: none; &:focus { box-shadow: 0 0 0 4px rgba(255, 95, 174, .3); } }
+  .pager button { border: 3px solid var(--ink); border-radius: 999px; font-family: var(--f-head); }
+  .empty .empty-icon { border-radius: 50%; }
+}
+
+/* ------------------------------------------------------------------ 日夜切換按鈕 */
+.mode-btn { overflow: hidden;
+  .mode-ico { display: block; width: 20px; height: 20px; transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); }
+  &:hover .mode-ico { transform: rotate(-20deg) scale(1.1); }
+}
+
+/* ================================================================== 館內頁首：全寬場景＋左下文字 */
+.hall-hero { position: relative; isolation: isolate; min-height: clamp(380px, 58vh, 580px); display: flex; align-items: flex-end; overflow: hidden; background: var(--bg-2); }
+.hall-scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; display: block; }
+.hall-hero::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bg), transparent 15%) 0%, color-mix(in srgb, var(--bg), transparent 55%) 38%, transparent 62%),
+              linear-gradient(0deg, var(--bg) 0%, transparent 32%); }
+.hall-hero-inner { width: 100%; max-width: var(--max); margin: 0 auto; padding: 40px var(--gutter) 36px; }
+.hall-hero-inner > * { max-width: 560px; }
+.hall-en { display: block; font: 700 12px var(--f-head, var(--f-px)); letter-spacing: .3em; color: var(--accent); margin-bottom: 6px; }
+.hall-title { font-family: var(--f-head, var(--f-dot)); font-weight: 900; font-size: clamp(34px, 5vw, 56px); line-height: 1.08; letter-spacing: .02em; margin: 0 0 12px;
+  span { display: block; font-size: .42em; font-weight: 700; color: var(--muted); letter-spacing: .12em; margin-top: 8px; }
+}
+.hall-desc { font-size: 16px; color: var(--text); opacity: .92; margin-bottom: 18px; }
+.hall-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.hall-hero .crumbs ol { margin-bottom: 10px; }
+
+// 怪獸館頁首：報紙標題感
+.hall-kaiju .hall-title { letter-spacing: .14em; text-shadow: 0 3px 0 #000; }
+.hall-kaiju .hall-en::before { content: '號外　'; color: var(--text); }
+// 機甲館：HUD 框線
+.hall-mecha .hall-hero-inner > .hall-title { text-transform: uppercase; }
+.hall-mecha .hall-en::before { content: '[ '; } .hall-mecha .hall-en::after { content: ' ]'; }
+// 太空館：霓虹標題
+.hall-space .hall-title { text-shadow: 0 0 24px rgba(255, 79, 163, .55); }
+// 扭蛋館：亮色底，文字用深色＋白色描邊確保可讀
+.hall-gacha .hall-title { font-weight: 400; color: var(--text); text-shadow: 3px 3px 0 var(--bg), 5px 5px 0 var(--dot-hi); }
+
+@media (max-width: 760px) {
+  // 手機：場景是一條橫幅，文字放在下面，不互相遮擋
+  .hall-hero { display: block; min-height: 0; background: var(--bg); }
+  .hall-scene { position: relative; height: clamp(220px, 56vw, 320px); z-index: 0; }
+  .hall-hero::after { inset: auto 0 auto 0; top: calc(clamp(220px, 56vw, 320px) - 60px); height: 60px; background: linear-gradient(0deg, var(--bg), transparent) !important; }
+  .hall-hero-inner { padding-top: 8px; padding-bottom: 20px; }
+  .hall-hero .crumbs { display: none; }
+  .hall-hero-actions .btn { flex: 1 1 auto; }
+}
+
+/* ================================================================== 進館開場（全螢幕） */
+.hall-intro { position: fixed; inset: 0; z-index: 140; background: #000; cursor: pointer; transition: opacity .32s ease;
+  canvas { width: 100%; height: 100%; display: block; }
+  &.leaving { opacity: 0; pointer-events: none; }
+}
+.intro-gacha { background: #ffe3f1; } .intro-space { background: #07051a; } .intro-mecha { background: #0f141c; }
+.intro-skip { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); min-height: 44px; padding: 8px 18px;
+  background: rgba(0, 0, 0, .55); color: #fff; border: 1px solid rgba(255, 255, 255, .5); border-radius: 999px; font-size: 15px; letter-spacing: .1em; backdrop-filter: blur(4px);
+  &:hover { background: rgba(0, 0, 0, .75); }
+}
+.intro-gacha .intro-skip { background: #fff; color: #5b3a5e; border: 3px solid #5b3a5e; }
+
+/* ================================================================== 篩選列 */
+.hall-body { padding-top: 8px; }
+.hall-tools { display: grid; gap: 12px; margin-bottom: 20px; scroll-margin-top: calc(var(--hud-h) + 16px); }
+.chips, .toggles { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  // 手機：系列改成可左右滑的一列，不會佔掉半個螢幕
+  .chips { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); padding-bottom: 4px; scrollbar-width: none; &::-webkit-scrollbar { display: none; } .chip { scroll-snap-align: start; flex: none; } }
+}
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 14px; background: var(--panel); color: var(--text); border: 1px solid var(--line); font-size: 15px; white-space: nowrap; transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  small { font-size: 12px; color: var(--muted); }
+  &:hover { border-color: var(--accent); }
+  &.on { background: var(--accent); border-color: var(--accent); color: #fff; small { color: rgba(255, 255, 255, .8); } }
+  &.on.sale { background: var(--red); border-color: var(--red); }
+}
+.theme-town .chip { border: 3px solid var(--ink); font-family: var(--f-dot); }
+.theme-kaiju .chip { font-family: var(--f-head); font-weight: 700; border-radius: 2px; }
+.theme-mecha .chip { font-family: var(--f-head); font-weight: 700; clip-path: $cut-sm; border: 0; box-shadow: inset 0 0 0 1px var(--line); &.on { color: #140700; } }
+.theme-space .chip { border-radius: 999px; &.on { background: linear-gradient(135deg, var(--accent), #a855f7); box-shadow: var(--glow); } }
+.theme-gacha .chip { font-family: var(--f-head); border: 3px solid var(--ink); border-radius: 999px; background: var(--panel); box-shadow: 0 3px 0 rgba(91, 58, 94, .15); &.on { background: var(--accent); } }
+
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.toggles { flex: 1 1 auto; }
+.hall-search { flex: 1 1 200px; max-width: 280px; .input { min-height: 42px; } }
+.sel { flex: 0 1 160px; .input { min-height: 42px; padding-block: 6px; } }
+@media (max-width: 760px) {
+  .filters { display: grid; grid-template-columns: 1fr 1fr; .toggles { grid-column: 1 / -1; } .hall-search { grid-column: 1 / -1; max-width: none; } .sel { flex: none; } }
+}
+.result-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; color: var(--muted); font-size: 14px; b { color: var(--text); } }
+.p-grid.is-loading { opacity: .55; transition: opacity .15s ease; }
+
+/* ================================================================== 一番賞卡 */
+.hall-kuji { margin-top: 56px; scroll-margin-top: calc(var(--hud-h) + 16px); }
+.kc-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.kuji-card { display: grid; gap: 14px; padding: 18px; background: var(--panel); border: 1px solid var(--line); min-width: 0;
+  &.is-off { opacity: .75; }
+}
+.kc-head { display: grid; gap: 4px; }
+.kc-status { justify-self: start; font-size: 12px; padding: 2px 8px; background: var(--green); color: #062010; font-weight: 700;
+  &.st-soldout, &.st-closed { background: var(--muted); color: var(--bg); } &.st-draft { background: var(--yellow); color: #2a1600; }
+}
+.kc-name { font-family: var(--f-head, var(--f-dot)); font-weight: 700; font-size: 20px; margin: 0; }
+.kc-tag { color: var(--muted); font-size: 14px; margin: 0; }
+.kc-meter { position: relative; height: 26px; background: var(--bg-2); border: 1px solid var(--line); overflow: hidden;
+  span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--accent), var(--yellow)); transition: width .6s ease; }
+  b { position: relative; display: grid; place-items: center; height: 100%; font-size: 13px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+}
+.kc-prizes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px;
+  li { display: grid; grid-template-columns: 32px 46px 1fr auto; align-items: center; gap: 8px; font-size: 14px; min-width: 0;
+    .p-art { width: 32px; height: 32px; }
+    &.out { opacity: .45; .kc-pname { text-decoration: line-through; } }
+  }
+}
+.kc-tier { justify-self: start; min-width: 40px; text-align: center; font-weight: 800; font-size: 12px; padding: 2px 6px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+  &.t-A { background: #f5c542; color: #2a1600; border-color: #f5c542; } &.t-B { background: #c0c8d4; color: #111; border-color: #c0c8d4; } &.t-LAST { background: linear-gradient(90deg, #ff4fa3, #a855f7); color: #fff; border: 0; }
+}
+.kc-pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kc-left { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.kc-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px dashed var(--line); padding-top: 12px; .btn { margin-left: auto; } }
+.kc-price { font-family: var(--f-head, var(--f-dot)); font-size: 22px; font-weight: 700; small { font-size: 12px; color: var(--muted); margin-right: 4px; font-weight: 400; } }
+.kc-hot { font-size: 13px; color: var(--yellow); }
+
+.theme-town .kuji-card { border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px var(--line), 4px 4px 0 var(--ink); }
+.theme-kaiju .kuji-card { box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.theme-mecha .kuji-card { clip-path: $cut; }
+.theme-space .kuji-card { border-radius: 20px; .kc-meter { border-radius: 999px; } }
+.theme-gacha .kuji-card { border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 rgba(91, 58, 94, .16); .kc-meter { border: 3px solid var(--ink); border-radius: 999px; } .kc-hot { color: #c2410c; } .kc-status { border-radius: 999px; } .kc-tier { border-radius: 999px; } }
+
+/* ------------------------------------------------------------------ 手機頁首：底部已有購物車，頂部只留搜尋／音效／日夜，避免擠爆 */
+@media (max-width: 767px) {
+  .hud-tools { gap: 6px; }
+  .hud-tools .hud-cart { display: none; }
+  .hud-icon { width: 40px; height: 40px; }
+  .logo { gap: 8px; min-width: 0; .logo-text { min-width: 0; b { font-size: 10px !important; letter-spacing: .06em !important; white-space: nowrap; } small { font-size: 12px !important; letter-spacing: .1em !important; } } }
+}
+.hall-title span { text-shadow: none; }

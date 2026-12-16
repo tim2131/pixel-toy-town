@@ -10,6 +10,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/chakra-petch": "^5.3.1",
+    "@fontsource/dotgothic16": "^5.3.2",
+    "@fontsource/huninn": "^5.3.2",
+    "@fontsource/noto-serif-tc": "^5.3.2",
+    "@fontsource/orbitron": "^5.3.1",
+    "@fontsource/press-start-2p": "^5.3.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router": "^7.9.0"
@@ -23,5 +29,11 @@
     "typescript": "^5.9.3",
     "vite": "^7.1.0"
   },
-  "browserslist": [">0.3% in TW", "last 2 versions", "iOS >= 15", "Safari >= 15", "not dead"]
+  "browserslist": [
+    ">0.3% in TW",
+    "last 2 versions",
+    "iOS >= 15",
+    "Safari >= 15",
+    "not dead"
+  ]
 }

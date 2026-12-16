@@ -1,0 +1,29 @@
+// 首頁地圖下方的區塊
+.home-sec { max-width: var(--max); margin: 0 auto; padding: 36px var(--gutter) 0; }
+.hall-cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
+.hall-card { --c: var(--pink);
+  display: flex; align-items: center; gap: 14px; padding: 14px; text-align: left; color: var(--text); background: var(--panel); border: 3px solid var(--ink);
+  box-shadow: inset 0 0 0 2px var(--c), 4px 4px 0 var(--ink); transition: transform .1s steps(2);
+  &:hover { transform: translate(-2px, -2px); box-shadow: inset 0 0 0 2px var(--c), 6px 6px 0 var(--ink); }
+  .hall-icon { flex: none; width: 72px; height: 72px; image-rendering: pixelated; background: var(--bg-2); border: 3px solid var(--ink); }
+}
+.hall-card-text { display: grid; gap: 2px; min-width: 0; flex: 1;
+  small { font-family: var(--f-px); font-size: 8px; color: var(--c); letter-spacing: .08em; }
+  b { font-family: var(--f-dot); font-weight: 400; font-size: 20px; em { font-style: normal; font-size: 15px; color: var(--muted); } }
+  > span { font-size: 13px; color: var(--muted); }
+}
+.hall-card-meta { color: var(--text) !important; i { font-style: normal; color: var(--hi); margin-left: 8px; } }
+.hall-card-go { font-family: var(--f-px); color: var(--c); font-size: 12px; }
+.hall-card.hall-kaiju { --c: #ff8a5b; } .hall-card.hall-mecha { --c: #facc15; } .hall-card.hall-space { --c: #22d3ee; } .hall-card.hall-gacha { --c: #ff8fc8; }
+
+.kuji-strip { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.kuji-mini { --c: var(--pink); display: grid; gap: 6px; padding: 14px 16px; color: var(--text); background: var(--panel); border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px var(--c), 4px 4px 0 var(--ink);
+  &:hover { text-decoration: none; transform: translateY(-2px); }
+  small { color: var(--c); font-family: var(--f-dot); }
+  b { font-family: var(--f-dot); font-weight: 400; font-size: 18px; }
+}
+.kuji-mini.hall-kaiju { --c: #ff8a5b; } .kuji-mini.hall-mecha { --c: #facc15; } .kuji-mini.hall-space { --c: #22d3ee; } .kuji-mini.hall-gacha { --c: #ff8fc8; }
+.kuji-mini-bar { height: 12px; background: var(--bg-2); border: 2px solid var(--ink); i { display: block; height: 100%; background: var(--c); } }
+.kuji-mini-meta { font-size: 14px; strong { color: var(--hi); font-family: var(--f-dot); font-weight: 400; font-size: 18px; } }
+.kuji-mini-a { font-size: 13px; color: var(--hi); }
+.sale-title { color: var(--hi); text-shadow: 3px 3px 0 var(--red); }

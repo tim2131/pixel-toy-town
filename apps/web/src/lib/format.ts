@@ -1,23 +1,18 @@
-// 日期、數字、文字格式
+// 日期、數字格式
 const pad = (n: number) => String(n).padStart(2, '0')
+export const money = (v: number) => 'NT$' + v.toLocaleString('zh-TW')
+export const n = (v: number) => v.toLocaleString('zh-TW')
 export const ymd = (s?: string | null) => {
   if (!s) return '—'
   const d = new Date(s.length === 10 ? `${s}T00:00:00` : s)
   return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`
-}
-export const md = (s?: string | null) => {
-  if (!s) return '—'
-  const d = new Date(s.length === 10 ? `${s}T00:00:00` : s)
-  return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}`
 }
 export const dt = (s?: string | null) => {
   if (!s) return '—'
   const d = new Date(s)
   return `${ymd(s)} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
-const WD = ['日', '一', '二', '三', '四', '五', '六']
-export const wd = (s: string) => WD[new Date(`${s}T00:00:00`).getDay()]
-export const range = (a: string, b: string) => (a === b ? `${ymd(a)}（${wd(a)}）` : `${ymd(a)} – ${md(b)}`)
+export const md = (s: string) => { const d = new Date(s.length === 10 ? `${s}T00:00:00` : s); return `${d.getMonth() + 1}/${d.getDate()}` }
 export const ago = (s: string) => {
   const m = Math.round((Date.now() - new Date(s).getTime()) / 60000)
   if (m < 1) return '剛剛'
@@ -27,7 +22,10 @@ export const ago = (s: string) => {
   const d = Math.round(h / 24)
   return d < 30 ? `${d} 天前` : ymd(s)
 }
-export const n = (v: number) => v.toLocaleString('zh-TW')
-export const daysLeft = (s: string) => Math.ceil((new Date(`${s}T23:59:59`).getTime() - Date.now()) / 86400000)
-export const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
-export const initial = (name: string) => name.slice(-2, -1) || name[0] || '?'
+/** 特價倒數：剩幾天幾小時 */
+export const countdown = (iso: string) => {
+  const ms = new Date(iso).getTime() - Date.now()
+  if (ms <= 0) return '已結束'
+  const h = Math.floor(ms / 3600e3)
+  return h >= 24 ? `剩 ${Math.floor(h / 24)} 天 ${h % 24} 小時` : h >= 1 ? `剩 ${h} 小時` : `剩 ${Math.max(1, Math.floor(ms / 60e3))} 分鐘`
+}

@@ -1,0 +1,364 @@
+// 首頁地圖：可操控的人偶（鍵盤／點擊／觸控方向鍵）、走進建築轉場、調查彩蛋、依裝置顯示操作說明
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { HALL_INFO, STAMPS, type Hall } from '@ptt/shared'
+import { adjacentProp, BUILDINGS, buildingAt, CAT, doorAt, findPath, H, nearestWalkable, propAt, START, T, W, walkable, type Prop } from './town'
+import { renderLights, renderNight, renderStatic } from './art'
+import { catGrid, picoGrid, playerGrid, spriteCanvas, type Dir } from '../pixel/sprites'
+import { useGo } from '../components/Transition'
+import { HALL_COLOR, usePico } from '../components/Pico'
+import { modePref, prefs, reducedMotion, useDevice, useMode, type Device } from '../lib/prefs'
+import { sfx } from '../lib/sound'
+import { api } from '../lib/api'
+import { useSession } from '../lib/session'
+import { useToast } from '../lib/toast'
+import { Px } from '../pixel/icons'
+
+const STEP_MS = 150
+const PLACE: Record<string, string> = { kaiju: '怪獸館門口', mecha: '機甲館門口', space: '太空館門口', gacha: '扭蛋館門口' }
+interface Talk { lines: string[]; i: number; egg?: string }
+
+function placeName(x: number, y: number) {
+  const d = doorAt(x, y)
+  if (d) return PLACE[d.id]
+  if (x >= 20 && x <= 27 && y >= 11 && y <= 18) return '中央廣場'
+  if (y < 12) return x < 24 ? '怪獸館前' : '機甲館前'
+  if (y > 17) return x < 24 ? '太空館一帶' : '扭蛋館一帶'
+  return x < 24 ? '西側大街' : '東側大街'
+}
+
+export function Town() {
+  const go = useGo()
+  const pico = usePico()
+  const device = useDevice()
+  const { me } = useSession()
+  const toast = useToast()
+  const wrap = useRef<HTMLDivElement>(null)
+  const cv = useRef<HTMLCanvasElement>(null)
+  const mode = useMode()
+  const staticLayer = useMemo(() => renderStatic(mode), [mode])
+  // 人偶狀態放在 ref，避免每幀觸發 React 重新渲染
+  const st = useRef({ x: START.x, y: START.y, fx: START.x, fy: START.y, dir: 'up' as Dir, moving: false, t0: 0, path: [] as { x: number; y: number }[], target: null as Hall | null, frame: 0, held: '' as string, picoX: START.x, picoY: START.y + 1, talkLock: false })
+  const [view, setView] = useState({ scale: 2, w: 0, h: 0 })
+  const cam = useRef({ x: 0, y: 0 })
+  const [here, setHere] = useState(placeName(START.x, START.y))
+  const [atDoor, setAtDoor] = useState<Hall | null>(null)
+  const [near, setNear] = useState<Prop | null>(null)
+  const [talk, setTalk] = useState<Talk | null>(null)
+  const [help, setHelp] = useState(() => !prefs.seen('map-help'))
+  const [pad, setPad] = useState(() => prefs.get('dpad') !== '0')
+  const visible = useRef(true)
+
+  const enter = useCallback((h: Hall) => {
+    sfx('door')
+    go(`/hall/${h}`, { label: `${HALL_INFO[h].name}・${HALL_INFO[h].place}`, sub: HALL_INFO[h].en, color: HALL_COLOR[h] })
+  }, [go])
+
+  const stamp = useCallback(async (code: string) => {
+    if (!me) { toast({ text: '登入後就能把這個彩蛋蓋進集章冊喔！', tone: 'info', to: '/login', action: '登入' }); return }
+    try {
+      const r = await api.post<{ isNew: boolean; reward: { code: string } | null }>('/stamps', { code })
+      if (r.isNew) { sfx('stamp'); toast({ text: `獲得集章「${STAMPS[code as keyof typeof STAMPS].label}」！`, to: '/my/stamps', action: '看集章冊' }) }
+    } catch { /* 蓋章失敗不影響遊玩 */ }
+  }, [me, toast])
+
+  const investigate = useCallback((p: { say?: string[]; egg?: string } | null) => {
+    if (!p?.say) return
+    sfx('confirm'); st.current.talkLock = true
+    setTalk({ lines: p.say, i: 0, egg: p.egg })
+  }, [])
+
+  /** 往某個格子走（點擊或觸控）；點到建築就走到門口並進去 */
+  const walkTo = useCallback((tx: number, ty: number) => {
+    const s = st.current
+    if (s.talkLock) return
+    const b = buildingAt(tx, ty)
+    const target = b ? b.door : nearestWalkable(tx, ty)
+    if (!target) return
+    // 點到可調查物：走到旁邊後自動調查
+    const p = propAt(tx, ty)
+    const path = findPath(s.x, s.y, target.x, target.y)
+    s.path = path; s.target = b?.id ?? null
+    if (!path.length && b && s.x === b.door.x && s.y === b.door.y) enter(b.id)
+    if (!path.length && p?.say) investigate(p)
+    sfx('select')
+  }, [enter, investigate])
+
+  // 版面大小：電腦看到整張地圖，平板與手機鏡頭跟著人偶
+  useEffect(() => {
+    const el = wrap.current
+    if (!el) return
+    const parent = el.parentElement!
+    const ro = new ResizeObserver(() => {
+      const full = parent.clientWidth
+      // 寬螢幕：整張地圖放進一個畫面（下方露出一點「直接進館」提示可以往下捲）
+      const availH = window.innerHeight - (document.querySelector('.hud')?.clientHeight ?? 64) - 96
+      const fit = Math.min(full / (W * T), availH / (H * T))
+      if (full >= 900 && fit >= 1.2) {
+        setView({ scale: fit, w: Math.floor(W * T * fit), h: Math.floor(H * T * fit) })
+        return
+      }
+      // 平板與手機：放大一點，鏡頭跟著人偶走
+      const scale = full < 768 ? 2.25 : Math.max(2, Math.min(3, full / (W * T)))
+      const h = Math.min(H * T * scale, Math.max(320, window.innerHeight * (full < 768 ? 0.6 : 0.72)))
+      setView({ scale, w: full, h: Math.floor(h) })
+    })
+    ro.observe(parent)
+    const onResize = () => { ro.unobserve(parent); ro.observe(parent) }
+    window.addEventListener('resize', onResize)
+    return () => { ro.disconnect(); window.removeEventListener('resize', onResize) }
+  }, [])
+
+  // 鍵盤操作
+  useEffect(() => {
+    const KEYS: Record<string, Dir> = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' }
+    const inMap = () => !!wrap.current && (wrap.current.contains(document.activeElement) || document.activeElement === document.body)
+    const down = (e: KeyboardEvent) => {
+      if (document.querySelector('.pico-layer, .modal-back')) return
+      if (!inMap()) return
+      const s = st.current
+      if (talk) {
+        if (['Enter', ' ', 'z', 'Z'].includes(e.key)) { e.preventDefault(); advanceTalk() }
+        if (e.key === 'Escape') { e.preventDefault(); closeTalk() }
+        return
+      }
+      const d = KEYS[e.key]
+      if (d) { e.preventDefault(); s.held = d; s.path = []; s.target = null; return }
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'z' || e.key === 'Z') {
+        const door = doorAt(s.x, s.y)
+        if (door) { e.preventDefault(); enter(door.id); return }
+        const p = adjacentProp(s.x, s.y) ?? (Math.abs(s.x - CAT.near.x) + Math.abs(s.y - CAT.near.y) <= 1 ? CAT : null)
+        if (p) { e.preventDefault(); investigate(p) }
+      }
+      if (e.key === '?' ) setHelp(true)
+    }
+    const up = (e: KeyboardEvent) => { const d = KEYS[e.key]; if (d && st.current.held === d) st.current.held = '' }
+    window.addEventListener('keydown', down); window.addEventListener('keyup', up)
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [talk, enter, investigate])
+
+  const advanceTalk = useCallback(() => {
+    setTalk((t) => {
+      if (!t) return t
+      if (t.i + 1 < t.lines.length) { sfx('select'); return { ...t, i: t.i + 1 } }
+      if (t.egg) void stamp(t.egg)
+      st.current.talkLock = false
+      return null
+    })
+  }, [stamp])
+  const closeTalk = useCallback(() => { st.current.talkLock = false; setTalk(null) }, [])
+
+  // 主迴圈：移動、鏡頭、繪圖（分頁隱藏或地圖不在畫面上時暫停）
+  useEffect(() => {
+    const c = cv.current
+    if (!c || !view.w) return
+    const ctx = c.getContext('2d')!
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    c.width = Math.round(view.w * dpr); c.height = Math.round(view.h * dpr)
+    c.style.width = `${view.w}px`; c.style.height = `${view.h}px`
+    const io = new IntersectionObserver(([e]) => { visible.current = e.isIntersecting })
+    io.observe(c)
+    let raf = 0, lastPlace = '', lastDoor: Hall | null = null, lastNear: Prop | null = null
+    const s = st.current
+    const still = reducedMotion()
+
+    const tryStep = (now: number) => {
+      let dir: Dir | '' = s.held as Dir | ''
+      let next: { x: number; y: number } | undefined
+      if (!dir && s.path.length) {
+        next = s.path[0]
+        dir = next.x > s.x ? 'right' : next.x < s.x ? 'left' : next.y > s.y ? 'down' : 'up'
+      }
+      if (!dir) return
+      s.dir = dir
+      const nx = s.x + (dir === 'right' ? 1 : dir === 'left' ? -1 : 0), ny = s.y + (dir === 'down' ? 1 : dir === 'up' ? -1 : 0)
+      if (!walkable(nx, ny)) { s.path = []; return }
+      if (next) s.path.shift()
+      s.fx = s.x; s.fy = s.y; s.x = nx; s.y = ny; s.moving = true; s.t0 = now; s.frame++
+      if (s.frame % 2) sfx('step')
+    }
+
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop)
+      if (!visible.current || document.hidden) return
+      if (!s.talkLock) {
+        if (s.moving && now - s.t0 >= STEP_MS) {
+          s.moving = false
+          if (!s.path.length && s.target) { const t = s.target; s.target = null; const b = BUILDINGS.find((x) => x.id === t)!; if (s.x === b.door.x && s.y === b.door.y) enter(t) }
+        }
+        if (!s.moving) tryStep(now)
+      }
+      const k = s.moving ? Math.min(1, (now - s.t0) / STEP_MS) : 1
+      const px = (s.fx + (s.x - s.fx) * k) * T, py = (s.fy + (s.y - s.fy) * k) * T
+      // 皮可跟在後面漂浮
+      s.picoX += (px / T - 0.6 - s.picoX) * 0.08; s.picoY += (py / T - 0.9 - s.picoY) * 0.08
+
+      const sc = view.scale * dpr
+      const vw = c.width / sc, vh = c.height / sc
+      const camX = Math.max(0, Math.min(W * T - vw, px + 8 - vw / 2)), camY = Math.max(0, Math.min(H * T - vh, py + 8 - vh / 2))
+      ctx.setTransform(sc, 0, 0, sc, -Math.round(camX * sc) , -Math.round(camY * sc))
+      ctx.imageSmoothingEnabled = false
+      const night = modePref.get() === 'night'
+      ctx.fillStyle = night ? '#120b24' : '#5d9e3e'; ctx.fillRect(camX, camY, vw, vh)
+      ctx.drawImage(staticLayer, 0, 0)
+      if (night) renderNight(ctx, still ? 0 : now, W * T, H * T)
+      renderLights(ctx, still ? 0 : now, night)
+      // 屋頂的貓
+      ctx.drawImage(spriteCanvas(`cat${Math.floor(now / 500) % 2}`, () => catGrid(Math.floor(now / 500) % 2)), CAT.x * T + 3, CAT.y * T + 4)
+      // 門口提示框
+      for (const b of BUILDINGS) {
+        const on = s.x === b.door.x && s.y === b.door.y
+        ctx.fillStyle = on ? 'rgba(255,214,0,.55)' : `rgba(255,255,255,${0.12 + 0.08 * Math.sin(now / 300)})`
+        ctx.fillRect(b.door.x * T + 2, b.door.y * T + 12, 12, 2)
+      }
+      // 人偶
+      const step = s.moving ? (k < 0.5 ? 1 : 0) + (s.frame % 2) * 2 : 0
+      const pl = spriteCanvas(`p-${s.dir}-${step % 2}`, () => playerGrid(s.dir, step % 2))
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px + 3, py + 14, 10, 2)
+      ctx.drawImage(pl, Math.round(px + 2), Math.round(py - 2 - (s.moving && step % 2 ? 1 : 0)))
+      // 「你在這裡」標記：腳下光圈＋頭上跳動的箭頭，地圖縮小時也找得到人偶
+      ctx.fillStyle = `rgba(255,214,0,${0.25 + 0.15 * Math.sin(now / 200)})`
+      ctx.beginPath(); ctx.ellipse(px + 8, py + 15, 9, 4, 0, 0, Math.PI * 2); ctx.fill()
+      if (!s.moving) {
+        const ay = py - 9 + (still ? 0 : Math.round(Math.sin(now / 180) * 1.5))
+        ctx.fillStyle = '#1b1726'; ctx.fillRect(px + 4, ay - 1, 9, 2); ctx.fillRect(px + 5, ay + 1, 7, 2); ctx.fillRect(px + 6, ay + 3, 5, 2)
+        ctx.fillStyle = '#ffd23f'; ctx.fillRect(px + 5, ay, 7, 1); ctx.fillRect(px + 6, ay + 1, 5, 2); ctx.fillRect(px + 7, ay + 3, 3, 1)
+      }
+      // 皮可
+      const bob = still ? 0 : Math.sin(now / 260) * 2
+      ctx.drawImage(spriteCanvas(`pico${Math.floor(now / 120) % 2}`, () => picoGrid(Math.floor(now / 120) % 2)), Math.round(s.picoX * T), Math.round(s.picoY * T + bob))
+
+      // 狀態同步到畫面（只在改變時）
+      if (!s.moving) {
+        const place = placeName(s.x, s.y)
+        if (place !== lastPlace) { lastPlace = place; setHere(place) }
+        const door = doorAt(s.x, s.y)?.id ?? null
+        if (door !== lastDoor) { lastDoor = door; setAtDoor(door) }
+        const np = adjacentProp(s.x, s.y) ?? (Math.abs(s.x - CAT.near.x) + Math.abs(s.y - CAT.near.y) <= 1 ? ({ id: 'cat', kind: 'sign', x: CAT.x, y: CAT.y, w: 1, h: 1, solid: true, say: CAT.say, egg: CAT.egg } as Prop) : null)
+        if (np?.id !== lastNear?.id) { lastNear = np; setNear(np) }
+      }
+      if (Math.abs(camX - cam.current.x) > 0.5 || Math.abs(camY - cam.current.y) > 0.5) { cam.current = { x: camX, y: camY }; positionOverlay(camX, camY) }
+    }
+    const positionOverlay = (camX: number, camY: number) => {
+      const o = wrap.current?.querySelector<HTMLElement>('.town-overlay')
+      if (o) o.style.transform = `translate(${-camX * view.scale}px, ${-camY * view.scale}px)`
+    }
+    positionOverlay(cam.current.x, cam.current.y)
+    raf = requestAnimationFrame(loop)
+    return () => { cancelAnimationFrame(raf); io.disconnect() }
+  }, [view, staticLayer, enter])
+
+  /** 點擊地圖：換算成格子座標 */
+  const onPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const x = Math.floor(((e.clientX - rect.left) / view.scale + cam.current.x) / T)
+    const y = Math.floor(((e.clientY - rect.top) / view.scale + cam.current.y) / T)
+    if (talk) { advanceTalk(); return }
+    if (Math.abs(x - CAT.x) <= 1 && Math.abs(y - CAT.y) <= 1) { walkTo(CAT.near.x, CAT.near.y); setTimeout(() => investigate(CAT), 0); return }
+    walkTo(x, y)
+  }
+
+  const nudge = (d: Dir | '') => { st.current.held = d; st.current.path = []; st.current.target = null }
+  const closeHelp = () => { prefs.markSeen('map-help'); setHelp(false); cv.current?.focus() }
+
+  return (
+    <section className="town" aria-label="像素街道地圖">
+      <div className="town-frame" ref={wrap} style={{ height: view.h || undefined, width: view.w || undefined }}>
+        <canvas ref={cv} className="town-canvas" tabIndex={0} aria-label="地圖：用方向鍵或 WASD 移動，Enter 進入建築；也可以直接點建築" onPointerDown={onPointer} />
+        {/* 建築按鈕：給滑鼠、鍵盤 Tab 與螢幕閱讀器使用，位置跟著鏡頭移動 */}
+        <div className="town-overlay" style={{ width: W * T * view.scale, height: H * T * view.scale }}>
+          {BUILDINGS.map((b) => (
+            <button key={b.id} type="button" className={`town-bldg bldg-${b.id}`} style={{ left: b.x * T * view.scale, top: b.y * T * view.scale, width: b.w * T * view.scale, height: b.h * T * view.scale }}
+              onClick={() => walkTo(b.door.x, b.door.y - 1)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); enter(b.id) } }}
+              aria-label={`${HALL_INFO[b.id].name}・${HALL_INFO[b.id].place}：${HALL_INFO[b.id].desc}。按下前往`}>
+              <span className="town-sign"><b>{HALL_INFO[b.id].name}</b><small>{HALL_INFO[b.id].en}</small></span>
+            </button>
+          ))}
+        </div>
+
+        <div className="town-hud">
+          <span className="town-here" aria-live="polite"><Px name="home" size={14} /> {here}</span>
+          <button type="button" className="town-help-btn" onClick={() => setHelp(true)} aria-label="操作說明">?</button>
+        </div>
+
+        {atDoor && !talk && (
+          <div className="town-prompt">
+            <span>{HALL_INFO[atDoor].name}・{HALL_INFO[atDoor].place}</span>
+            <button type="button" className="btn btn-gold" onClick={() => enter(atDoor)}>{device === 'desktop' ? '▶ 進入（Enter）' : '▶ 進入'}</button>
+          </div>
+        )}
+        {!atDoor && near && !talk && (
+          <div className="town-prompt">
+            <span>這裡好像有什麼……</span>
+            <button type="button" className="btn btn-primary" onClick={() => investigate(near)}>{device === 'desktop' ? '調查（Enter）' : '調查'}</button>
+          </div>
+        )}
+
+        {talk && (
+          <div className="town-talk gba-box" role="dialog" aria-live="polite" onClick={advanceTalk}>
+            <p className="gba-text">{talk.lines[talk.i]}</p>
+            <span className="gba-next" aria-hidden>▼</span>
+            <button type="button" className="sr-only" onClick={advanceTalk}>下一句</button>
+          </div>
+        )}
+
+        {device === 'tablet' && pad && !talk && (
+          <div className="dpad" aria-label="方向鍵">
+            {(['up', 'left', 'right', 'down'] as Dir[]).map((d) => (
+              <button key={d} type="button" className={`dpad-${d}`} aria-label={{ up: '上', down: '下', left: '左', right: '右' }[d]}
+                onPointerDown={(e) => { e.preventDefault(); nudge(d) }} onPointerUp={() => nudge('')} onPointerLeave={() => nudge('')} onPointerCancel={() => nudge('')}>
+                {{ up: '▲', down: '▼', left: '◀', right: '▶' }[d]}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {help && <HelpPanel device={device} pad={pad} setPad={(v) => { setPad(v); prefs.set('dpad', v ? '1' : '0') }} onClose={closeHelp} onPico={() => { closeHelp(); pico.open() }} />}
+      </div>
+
+      <ul className="sr-only" aria-label="直接前往主題館">
+        {BUILDINGS.map((b) => <li key={b.id}><button type="button" onClick={() => enter(b.id)}>{HALL_INFO[b.id].name}</button></li>)}
+      </ul>
+    </section>
+  )
+}
+
+/** 操作說明：依裝置顯示不同內容 */
+function HelpPanel({ device, pad, setPad, onClose, onPico }: { device: Device; pad: boolean; setPad: (v: boolean) => void; onClose: () => void; onPico: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); onClose() } }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+  return (
+    <div className="town-help" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div className="gba-box help-box">
+        <h2 id="help-title">操作說明 <small>{device === 'desktop' ? '電腦' : device === 'tablet' ? '平板' : '手機'}</small></h2>
+        {device === 'desktop' && (
+          <div className="help-cols">
+            <div><h3>鍵盤</h3><ul><li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動</li><li>走到門口按 <kbd>Enter</kbd> 進入</li><li>站在物品旁按 <kbd>Enter</kbd> 調查</li><li><kbd>Esc</kbd> 關閉對話</li></ul></div>
+            <div><h3>滑鼠</h3><ul><li>點建築：人偶自己走過去並進入</li><li>點地面：走到那裡</li><li>點販賣機、招牌、屋頂的貓：調查彩蛋</li></ul></div>
+          </div>
+        )}
+        {device === 'tablet' && (
+          <div className="help-cols">
+            <div><h3>點一下</h3><ul><li>點建築：自動走過去並進入</li><li>點地面：走到那裡</li><li>到門口會出現「進入」按鈕</li></ul></div>
+            <div><h3>方向鍵</h3><ul><li>左下角的方向鍵按住就能走</li><li><label className="check"><input type="checkbox" checked={pad} onChange={(e) => setPad(e.target.checked)} /> 顯示方向鍵</label></li></ul></div>
+          </div>
+        )}
+        {device === 'phone' && (
+          <ol className="help-steps">
+            <li><b>1</b>點一下建築或地面，人偶會自己走過去</li>
+            <li><b>2</b>到門口按「進入」，就會傳送到主題館</li>
+            <li><b>3</b>不想走？按右下角「皮可帶路」直接選要去哪</li>
+          </ol>
+        )}
+        <p className="help-tip">不想玩也沒關係：地圖下面就有四館入口與熱門商品。</p>
+        <div className="help-actions">
+          <button type="button" className="btn btn-ghost" onClick={onPico}>叫皮可帶路</button>
+          <button type="button" className="btn btn-gold" autoFocus onClick={onClose}>開始逛逛 ▶</button>
+        </div>
+      </div>
+    </div>
+  )
+}
