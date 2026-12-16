@@ -404,7 +404,7 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
 .kc-name { font-family: var(--f-head, var(--f-dot)); font-weight: 700; font-size: 20px; margin: 0; }
 .kc-tag { color: var(--muted); font-size: 14px; margin: 0; }
 .kc-meter { position: relative; height: 26px; background: var(--bg-2); border: 1px solid var(--line); overflow: hidden;
-  span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--accent), var(--yellow)); transition: width .6s ease; }
+  span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent), var(--yellow) 35%)); transition: width .6s ease; }
   b { position: relative; display: grid; place-items: center; height: 100%; font-size: 13px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
 }
 .kc-prizes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px;

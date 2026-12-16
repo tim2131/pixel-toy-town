@@ -11,7 +11,7 @@ import { badRequest, HttpError, notFound } from '../lib/errors'
 import { requireRole } from '../middleware/auth'
 import { body } from '../middleware/validate'
 import { cartCount, cartLines, checkCoupon, iso, restock, totals } from '../services/shop'
-import { draw, loadBox, recentDraws } from '../services/kuji'
+import { boxSummaries, draw, loadBox, recentDraws } from '../services/kuji'
 import { liveOrderNo } from '../services/sandbox'
 import { addStamp, stampBook } from '../services/stamps'
 
@@ -203,6 +203,7 @@ memberRouter.delete('/favorites/:id', member, async (req, res) => {
 
 /* ------------------------------------------------------------ 一番賞 */
 export const kujiPublicRouter = Router()
+kujiPublicRouter.get('/kuji', async (req, res) => { res.json({ data: await boxSummaries(sbxOf(req)) }) })
 kujiPublicRouter.get('/kuji/:id', async (req, res) => {
   const box = await loadBox(pool, sbxOf(req), intParam(req.params.id))
   if (!box || box.status === 'draft') throw notFound('找不到這個一番賞')

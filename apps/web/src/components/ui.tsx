@@ -1,5 +1,6 @@
 // 共用介面元件：像素邊框、按鈕、價格（含特價效果）、標籤、商品卡、數量、分頁、對話框、表單欄位
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { BADGES, discountPct, HALL_INFO, MAX_QTY, typeName, type Art, type ProductCard as Card } from '@ptt/shared'
 import { useTypes } from '../lib/types'
@@ -149,6 +150,9 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
   return <div className="error-box px-box" role="alert"><b>發生問題</b><p>{message}</p>{onRetry && <Btn tone="ghost" size="sm" onClick={onRetry}>重新載入</Btn>}</div>
 }
 
+/** 彈出層掛在 .app 底下：跳出 sticky／clip-path 父層，但保留各館主題與日夜配色 */
+export const portalRoot = () => document.querySelector('.app') ?? document.body
+
 /** 對話框：Esc 關閉、焦點鎖在框內、關閉後焦點回到原本的按鈕 */
 export function Modal({ open, onClose, title, children, wide = false, className = '' }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -172,13 +176,15 @@ export function Modal({ open, onClose, title, children, wide = false, className 
     return () => { document.removeEventListener('keydown', key, true); document.body.classList.remove('modal-open'); prev?.focus?.() }
   }, [open, onClose])
   if (!open) return null
-  return (
+  // 掛到 body 底下，避免被 sticky／clip-path 的父層困住
+  return createPortal(
     <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div ref={ref} className={`modal px-box dialog${wide ? ' wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-labelledby={id}>
         <header className="modal-head"><h2 id={id}>{title}</h2><button type="button" className="modal-x" onClick={onClose} aria-label="關閉">✕</button></header>
         <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    portalRoot(),
   )
 }
 
