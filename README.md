@@ -87,3 +87,8 @@ npm run typecheck             # 型別檢查
 ## 說明
 
 本專案為個人作品集，以 AI 協作開發（Claude）。
+
+### 素材授權
+
+- 怪獸館的荒頸獸：改作自〈[Tyrant King - Tyrannosaurus](https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449)〉by Marcel Schanz，授權 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。改作內容：重新擺成直立姿勢、加粗頸部與四肢、加上岩片背棘與頸部刺鱗、白眼，並在 Blender 重新打光，輸出成 `apps/web/public/kaiju/` 的影格。
+- 其餘商品、角色、品牌與圖像皆為原創虛構。

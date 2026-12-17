@@ -89,6 +89,7 @@ main { flex: 1; outline: none; }
   p { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
   nav { display: grid; gap: 4px; align-content: start; b { font-family: var(--f-dot); font-weight: 400; color: var(--hi); margin-bottom: 4px; } a { color: var(--text); font-size: 14px; } }
   .foot-note { grid-column: 1 / -1; border-top: 2px solid var(--line); padding-top: 14px; font-size: 13px; }
+  .foot-note + .foot-note { border-top: 0 !important; padding-top: 0; margin-top: -6px; a { text-decoration: underline; } }
 }
 @media (max-width: 640px) { .foot-inner { grid-template-columns: 1fr 1fr; > div:first-child { grid-column: 1 / -1; } } }
 

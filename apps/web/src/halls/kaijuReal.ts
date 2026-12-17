@@ -4,6 +4,7 @@ import { rng } from '../pixel/grid'
 import { buildCity, type Fire } from './kaijuCity'
 import { drawHouse, drawHouseDust, makeHouse, type House } from './kaijuHouse'
 import { createKaiju3D, tailChain, type Kaiju3D } from './kaijuGL'
+import { drawKaijuSprite, loadKaijuSprite, type SpriteHit } from './kaijuSprite'
 import { drawTailStrips, TAIL_PIVOT_PT, TAIL_SEGS, tailSpan, drawKaijuBody, drawKaijuGlow, drawTailCloseup, idlePose, makeKaijuArt, type KaijuArt } from './kaijuPaint'
 
 type Ctx = CanvasRenderingContext2D
@@ -189,6 +190,14 @@ function eyeGlow(ctx: Ctx, s: number, t: number, boost = 1) {
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(e.x - r, e.y - r, r * 2, r * 2); ctx.restore()
 }
 
+/** 影格版的白眼冷光（調色之後才畫，才不會被壓暗） */
+function spriteEye(ctx: Ctx, e: SpriteHit, t: number, boost = 1) {
+  const r = 26 * e.s, f = (0.85 + Math.sin(t / 330) * 0.08) * Math.min(1.35, boost)
+  const g = ctx.createRadialGradient(e.ex, e.ey, 0, e.ex, e.ey, r)
+  g.addColorStop(0, `rgba(245,248,255,${Math.min(0.85, 0.6 * f)})`); g.addColorStop(0.3, `rgba(220,230,245,${0.22 * f})`); g.addColorStop(1, 'rgba(200,210,230,0)')
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(e.ex - r, e.ey - r, r * 2, r * 2); ctx.restore()
+}
+
 /** 開場結束的時間點：主視覺的巨獸從粉塵裡現身並咆哮 */
 let REVEAL_AT = -1e9
 /** 開場收尾時呼叫：主視覺的巨獸從這一刻起咆哮 */
@@ -213,10 +222,20 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   const since = t - REVEAL_AT
   const roar = since < 200 || since > 2700 ? 0 : since < 650 ? ease((since - 200) / 450) : since < 2100 ? 1 : 1 - ease((since - 2100) / 600)
   const idleHead = Math.sin(t / 2300) * 0.05 - 0.04
-  const gl3 = draw3D(ctx, w, h, kx, kb, s, { jaw: roar, head: idleHead + (-0.2 - idleHead + Math.sin(t / 60) * 0.012) * roar, breathe: pose.breathe }, t, (u) => 0.18 + Math.sin(t / 1900 - u * 2.2) * 0.16 * u)
-  if (!gl3) drawKaijuBody(ctx, L.art, kx, kb, s, pose, lit)
+  // 寫實影格載好就用影格；還沒載好（或載不到）先用即時運算的版本
+  loadKaijuSprite()
+  // 盒繪式逆光：巨獸背後一團被火光照亮的煙，讓深色的身體從亮處浮出來
+  if (!DAY) {
+    const gx = kx + w * 0.04, gy = top + (kb - top) * 0.3, gr = (kb - top) * 0.55, fl = fireFlicker(t)
+    const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr)
+    g.addColorStop(0, `rgba(255,150,70,${0.55 * fl})`); g.addColorStop(0.45, `rgba(200,90,40,${0.26 * fl})`); g.addColorStop(1, 'rgba(120,50,20,0)')
+    ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g; ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2); ctx.restore()
+  }
+  const sp = drawKaijuSprite(ctx, kx, top, kb, t, roar)
+  const gl3 = sp ? false : draw3D(ctx, w, h, kx, kb, s, { jaw: roar, head: idleHead + (-0.2 - idleHead + Math.sin(t / 60) * 0.012) * roar, breathe: pose.breathe }, t, (u) => 0.18 + Math.sin(t / 1900 - u * 2.2) * 0.16 * u)
+  if (!sp && !gl3) drawKaijuBody(ctx, L.art, kx, kb, s, pose, lit)
   // 空氣透視：巨獸在中景建築後面，蓋一層薄霧讓牠有距離感
-  fog(ctx, w, h, h * 0.5, h * 0.3, 0.22, t)
+  fog(ctx, w, h, h * 0.5, h * 0.3, sp ? 0.1 : 0.22, t)
   fog(ctx, w, h, h * 0.74, h * 0.1, 0.3, t)
   smokeColumn(ctx, w * 0.2, h * 0.72, h, t, 0); smokeColumn(ctx, w * 0.84, h * 0.75, h, t, 1); smokeColumn(ctx, w * 0.46, h * 0.74, h, t, 2)
   ctx.drawImage(L.mid, 0, 0)
@@ -226,7 +245,7 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   grade(ctx, w, h)
   fireGlow(ctx, w, h, t)
   windowFires(ctx, L.fires, t)
-  if (gl3) eyeGlow(ctx, s, t, 1 + roar * 0.5); else drawKaijuGlow(ctx, kx, kb, s, pose, t)
+  if (sp) spriteEye(ctx, sp, t, 1 + roar * 0.5); else if (gl3) eyeGlow(ctx, s, t, 1 + roar * 0.5); else drawKaijuGlow(ctx, kx, kb, s, pose, t)
   ash(ctx, w, h, t)
   film(ctx, L, t)
 }
