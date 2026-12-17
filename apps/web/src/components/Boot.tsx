@@ -19,7 +19,7 @@ function drawLogo(c: HTMLCanvasElement) {
   const g = c.getContext('2d')!
   g.imageSmoothingEnabled = false
   const text = (y: number, size: number, s: string) => { g.font = `${size}px "Press Start 2P"`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(s, W / 2, y) }
-  const lines: [number, number, string][] = [[4, 24, 'PIXEL'], [32, 15, 'TOY TOWN']]
+  const lines: [number, number, string][] = [[4, 24, '8 BIT'], [32, 22, 'TOYS']]
   // 厚度：往右下疊 6 層
   for (let d = 6; d >= 1; d--) { g.fillStyle = d > 3 ? '#2b1260' : '#4a1f8f'; for (const [y, sz, s] of lines) { g.save(); g.translate(d, d); text(y, sz, s); g.restore() } }
   // 正面：先鋪滿漸層橫條與掃描線，再用文字當遮罩（destination-in）只留下字的部分
@@ -27,13 +27,13 @@ function drawLogo(c: HTMLCanvasElement) {
   const f = face.getContext('2d')!
   const bands = ['#ffe3f6', '#ffb3e8', '#f78ad8', '#e070de', '#bb62f2', '#9d5cf6', '#8346ec', '#c99cff']
   const band = (y0: number, h: number) => { for (let y = 0; y < h; y += 2) { f.fillStyle = bands[Math.floor((y / h) * bands.length)]; f.fillRect(0, y0 + y, W, 2) } }
-  band(4, 26); band(32, 18)
+  band(4, 26); band(32, 24)
   f.fillStyle = 'rgba(255,255,255,.3)'; for (let y = 1; y < H; y += 4) f.fillRect(0, y, W, 1)
   // 兩行字要先畫在同一張遮罩上，再一次套用（分兩次 destination-in 會互相清掉）
   const mask = document.createElement('canvas'); mask.width = W; mask.height = H
   const m = mask.getContext('2d')!
   m.fillStyle = '#fff'; m.textAlign = 'center'; m.textBaseline = 'top'
-  m.font = '24px "Press Start 2P"'; m.fillText('PIXEL', W / 2, 4); m.font = '15px "Press Start 2P"'; m.fillText('TOY TOWN', W / 2, 32)
+  m.font = '24px "Press Start 2P"'; m.fillText('8 BIT', W / 2, 4); m.font = '22px "Press Start 2P"'; m.fillText('TOYS', W / 2, 32)
   f.globalCompositeOperation = 'destination-in'
   f.drawImage(mask, 0, 0)
   g.drawImage(face, 0, 0)
@@ -64,7 +64,7 @@ export function Boot({ onDone }: { onDone: () => void }) {
       const s = await whenSession().catch(() => null)
       if (!alive) return
       setHigh(s?.visits ?? 0); setTarget(45)
-      await Promise.race([Promise.all([document.fonts.load('24px "Press Start 2P"'), document.fonts.load('16px "DotGothic16"')]), new Promise((r) => setTimeout(r, 1500))])
+      await Promise.race([Promise.all([document.fonts.load('24px "Press Start 2P"'), document.fonts.load('24px "Fusion Pixel TC"', '8 Bit 玩具')]), new Promise((r) => setTimeout(r, 1500))])
       if (!alive) return
       if (logo.current) drawLogo(logo.current)
       setTarget(70)
@@ -106,7 +106,7 @@ export function Boot({ onDone }: { onDone: () => void }) {
   const pct = Math.round(shown)
 
   return createPortal(
-    <div className={`boot${leaving ? ' leaving' : ''}`} onClick={finish} role="status" aria-live="polite" aria-label={`像素玩具城載入中 ${pct}%`}>
+    <div className={`boot${leaving ? ' leaving' : ''}`} onClick={finish} role="status" aria-live="polite" aria-label={`8 Bit 玩具載入中 ${pct}%`}>
       <div className="boot-score" aria-hidden>
         <span><b>1P</b>{pad(0)}</span>
         <span className="hi"><b>HIGH SCORE</b>{pad(high)}</span>
@@ -114,7 +114,7 @@ export function Boot({ onDone }: { onDone: () => void }) {
       </div>
       <div className="boot-center">
         <canvas ref={logo} className="boot-logo" aria-hidden />
-        <p className="boot-sub">像 素 玩 具 城</p>
+        <p className="boot-sub">8 Bit 玩 具</p>
         <div className="boot-hero" aria-hidden>
           <img src={run} alt="" className="boot-run" style={{ transform: `translateY(${frame % 2 ? -3 : 0}px)` }} />
           <img src={pico} alt="" className="boot-pico" style={{ transform: `translateY(${Math.sin(frame / 2) * 4}px)` }} />
@@ -122,7 +122,7 @@ export function Boot({ onDone }: { onDone: () => void }) {
         <p className="boot-text">{pct >= 100 ? 'PRESS START' : 'NOW LOADING'}<span className="boot-dots">{pct >= 100 ? '' : '.'.repeat((frame % 3) + 1)}</span></p>
         <div className="boot-bar" aria-hidden><i style={{ width: `${shown}%` }} /></div>
       </div>
-      <p className="boot-foot" aria-hidden><LogoMark size={22} />© 2026 PIXEL TOY TOWN</p>
+      <p className="boot-foot" aria-hidden><LogoMark size={22} />© 2026 8 BIT TOYS</p>
       <span className="boot-skip" aria-hidden>點一下或按任意鍵略過</span>
     </div>,
     document.body,

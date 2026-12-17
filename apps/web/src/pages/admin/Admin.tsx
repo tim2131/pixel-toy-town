@@ -31,7 +31,7 @@ export default function Admin() {
     <div className="admin">
       <a className="skip" href="#a-main">跳到主要內容</a>
       <aside className={`a-side${open ? ' open' : ''}`} aria-label="後台選單">
-        <Link to="/admin" className="a-brand"><LogoMark size={34} /><span><b>PIXEL TOY TOWN</b><small>管理後台</small></span></Link>
+        <Link to="/admin" className="a-brand"><LogoMark size={34} /><span><b>8 BIT TOYS</b><small>管理後台</small></span></Link>
         <nav>{NAV.map(([to, l]) => <NavLink key={to} to={to ? `/admin/${to}` : '/admin'} end={!to}>{l}</NavLink>)}</nav>
         <div className="a-side-foot">
           <Link to="/">← 回到前台</Link>

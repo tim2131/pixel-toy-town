@@ -40,4 +40,4 @@ export function useFetch<T>(fn: () => Promise<T>, deps: unknown[]) {
   return { data, error, loading, reload: load, setData, notFound: status === 404 }
 }
 
-export function useTitle(t: string) { useEffect(() => { document.title = t ? `${t}｜像素玩具城` : '像素玩具城 PIXEL TOY TOWN' }, [t]) }
+export function useTitle(t: string) { useEffect(() => { document.title = t ? `${t}｜8 Bit 玩具` : '8 Bit 玩具｜8 BIT TOYS' }, [t]) }

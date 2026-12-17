@@ -1,0 +1,21 @@
+/*
+ * Fusion Pixel 12px Proportional TC（SIL OFL 1.1，見 FUSION-PIXEL-LICENSE.txt）
+ * 拆成兩包：1＝英數標點＋Big5 常用字（約 6,000 字，176KB），2＝其餘罕用字。
+ * 兩包同一個字型名稱；瀏覽器會先用最後宣告的第 1 包，第 1 包沒有的字才去下載第 2 包，所以一般頁面只會下載第 1 包。
+ */
+@font-face {
+  font-family: 'Fusion Pixel TC';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./fusion-pixel-tc-2.woff2) format('woff2');
+  unicode-range: U+0100-1FFF, U+2070-218F, U+2200-259F, U+2600-2FFF, U+3040-9FFF, U+A000-FEFF, U+20000-3FFFF;
+}
+@font-face {
+  font-family: 'Fusion Pixel TC';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./fusion-pixel-tc-1.woff2) format('woff2');
+  unicode-range: U+0000-FFFF;
+}

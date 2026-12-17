@@ -34,7 +34,7 @@ const Privacy = lazy(() => info().then((m) => ({ default: m.Privacy })))
 const Terms = lazy(() => info().then((m) => ({ default: m.Terms })))
 
 function Splash() {
-  return <div className="splash"><img src={picoUrl(8)} alt="" width={96} height={96} /><b>PIXEL TOY TOWN</b><span>讀取中…</span></div>
+  return <div className="splash"><img src={picoUrl(8)} alt="" width={96} height={96} /><b>8 BIT TOYS</b><span>讀取中…</span></div>
 }
 
 function RequireLogin({ children, role }: { children: ReactNode; role?: 'admin' }) {

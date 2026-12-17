@@ -176,8 +176,8 @@ export function KujiRules() {
 /* ------------------------------------------------------------ 關於我們 */
 export function About() {
   return (
-    <InfoPage title="關於像素玩具城" en="ABOUT">
-      <p className="info-lead">像素玩具城是一座可以「走進去逛」的玩具城：四棟主題館各自有自己的世界觀與畫風，從二戰新聞片色調的怪獸廢墟，到動畫格納庫、復古太空海報、糖果扭蛋街。</p>
+    <InfoPage title="關於 8 Bit 玩具" en="ABOUT">
+      <p className="info-lead">8 Bit 玩具是一座可以「走進去逛」的玩具城：四棟主題館各自有自己的世界觀與畫風，從二戰新聞片色調的怪獸廢墟，到動畫格納庫、復古太空海報、糖果扭蛋街。</p>
       <div className="about-grid">
         {(['kaiju', 'mecha', 'space', 'gacha'] as const).map((h) => <Link key={h} to={`/hall/${h}`} className={`about-hall dot-${h}`}><b>{HALL_INFO[h].name}</b><small>{HALL_INFO[h].place}</small><span>{HALL_INFO[h].desc}</span></Link>)}
       </div>
@@ -238,7 +238,7 @@ export const Privacy = () => <Legal title="隱私權政策" en="PRIVACY" items={
   ['資料安全', '密碼以 bcrypt 雜湊儲存，所有寫入請求都有 CSRF 防護與速率限制。'],
 ]} />
 export const Terms = () => <Legal title="服務條款" en="TERMS" items={[
-  ['服務內容', '像素玩具城提供玩具商品瀏覽、購買與一番賞抽籤服務。本站為作品集示範，所有交易皆為模擬，不會成立真實買賣契約。'],
+  ['服務內容', '8 Bit 玩具提供玩具商品瀏覽、購買與一番賞抽籤服務。本站為作品集示範，所有交易皆為模擬，不會成立真實買賣契約。'],
   ['會員帳號', '請妥善保管帳號密碼。若發現帳號遭他人使用，請立即聯絡客服；違反條款的帳號可能被停權。'],
   ['商品與價格', '商品圖片與資訊以頁面為準，若有標示錯誤，本站保有取消訂單的權利並會通知你。'],
   ['一番賞', '一番賞為機率型商品，開獎結果以系統紀錄為準，詳見一番賞規則。'],

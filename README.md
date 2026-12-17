@@ -1,4 +1,4 @@
-# 像素玩具城 PIXEL TOY TOWN
+# 8 Bit 玩具 8 BIT TOYS
 
 > 走進每一棟樓，就是一個玩具世界。
 
@@ -91,4 +91,5 @@ npm run typecheck             # 型別檢查
 ### 素材授權
 
 - 怪獸館的荒頸獸：改作自〈[Tyrant King - Tyrannosaurus](https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449)〉by Marcel Schanz，授權 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。改作內容：重新擺成直立姿勢、加粗頸部與四肢、加上岩片背棘與頸部刺鱗、白眼，並在 Blender 重新打光，輸出成 `apps/web/public/kaiju/` 的影格。
+- 像素中文字型：[Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font)（12px Proportional TC），授權 SIL OFL 1.1，授權全文在 `apps/web/src/fonts/FUSION-PIXEL-LICENSE.txt`；已拆成常用字／罕用字兩包。
 - 其餘商品、角色、品牌與圖像皆為原創虛構。

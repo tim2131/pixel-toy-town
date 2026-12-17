@@ -109,7 +109,7 @@ export default function Checkout() {
               <h2>付款</h2>
               <p>訂單 <b>{order.no}</b> 已建立，應付 <b className="pay-amt">{money(order.total)}</b></p>
               <div className="fake-card" aria-hidden>
-                <span className="fc-chip" /><span className="fc-no">TEST CARD</span><span className="fc-name">PIXEL TOY TOWN</span>
+                <span className="fc-chip" /><span className="fc-no">TEST CARD</span><span className="fc-name">8 BIT TOYS</span>
               </div>
               <p className="muted co-hint">這是作品集示範網站，沒有串接真實金流，按下按鈕就會模擬付款成功，不會產生任何費用，也不需要輸入卡號。</p>
               <div className="co-act"><Link className="btn btn-ghost" to={`/my/orders/${order.no}`}>稍後再付</Link><Btn tone="gold" size="lg" onClick={pay} disabled={busy}>{busy ? '付款中…' : '模擬付款'}</Btn></div>

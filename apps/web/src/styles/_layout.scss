@@ -13,7 +13,7 @@ main { flex: 1; outline: none; }
 .hud-inner { max-width: 1440px; margin: 0 auto; height: var(--hud-h); padding: 0 var(--gutter); display: flex; align-items: center; gap: 14px; }
 .logo { display: flex; align-items: center; gap: 10px; color: var(--text); flex: none; &:hover { text-decoration: none; }
   .logo-mark { width: 40px; height: 40px; display: grid; place-items: center; color: var(--logo); }
-  .logo-text { display: grid; line-height: 1.2; b { font-family: var(--f-px); font-size: 11px; color: var(--hi); letter-spacing: .04em; } small { font-family: var(--f-dot); font-size: 14px; color: var(--text); } }
+  .logo-text { display: grid; line-height: 1.15; b { font-family: 'Fusion Pixel TC', var(--f-dot); font-weight: 400; font-size: 24px; color: var(--text); letter-spacing: .02em; } small { font-family: var(--f-px); font-size: 8px; color: var(--hi); letter-spacing: .12em; } }
 }
 .hud-nav { display: flex; align-items: center; gap: 2px; }
 .hud-link { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 10px; background: none; border: 0; color: var(--text); font-family: var(--f-dot); font-size: 15px; white-space: nowrap;
@@ -60,7 +60,7 @@ main { flex: 1; outline: none; }
   .hud-inner { gap: 8px; }
   .hud-tools { margin-left: auto; gap: 6px; }
   .hud-tools .hud-me, .hud-tools .hud-login { display: none; }
-  .logo .logo-text b { font-size: 9px; }
+  .logo .logo-text b { font-size: 20px; }
 }
 
 /* ------------------------------------------------------------ 手機底部導覽 */
@@ -113,7 +113,7 @@ main { flex: 1; outline: none; }
 .boot-center { display: grid; place-content: center; justify-items: center; gap: clamp(10px, 2vh, 18px); }
 .boot-logo { width: min(86vw, 720px); height: auto; image-rendering: pixelated; filter: drop-shadow(0 0 10px rgba(168, 85, 247, .3)); animation: logo-in .7s steps(7) both; }
 @keyframes logo-in { from { transform: translateY(-30px); opacity: 0; } }
-.boot-sub { margin: 0; font-family: 'DotGothic16', sans-serif; font-size: clamp(14px, 2.2vw, 20px); letter-spacing: .3em; color: #ffd1f0; }
+.boot-sub { margin: 0; font-family: 'Fusion Pixel TC', 'DotGothic16', sans-serif; font-size: clamp(14px, 2.2vw, 20px); letter-spacing: .3em; color: #ffd1f0; }
 .boot-hero { display: flex; align-items: flex-end; gap: 10px; height: 96px; img { image-rendering: pixelated; } }
 .boot-run { width: 60px; height: 80px; }
 .boot-pico { width: 48px; height: 48px; margin-bottom: 30px; }

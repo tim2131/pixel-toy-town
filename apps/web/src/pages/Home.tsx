@@ -16,11 +16,11 @@ interface HomeData { halls: { hall: Hall; count: number; sale: number }[]; featu
 export default function Home() {
   const go = useGo()
   const { data, error, loading, reload } = useFetch(() => api.get<HomeData>('/home'), [])
-  useEffect(() => { document.title = '像素玩具城 PIXEL TOY TOWN｜8-bit 玩具店' }, [])
+  useEffect(() => { document.title = '8 Bit 玩具｜走進像素小鎮逛玩具' }, [])
 
   return (
     <div className="home">
-      <h1 className="sr-only">像素玩具城：操控人偶走進主題館逛玩具</h1>
+      <h1 className="sr-only">8 Bit 玩具：操控人偶走進主題館逛玩具</h1>
       <Town />
 
       <section className="home-sec" aria-labelledby="h-halls">

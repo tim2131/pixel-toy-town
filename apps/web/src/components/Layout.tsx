@@ -20,9 +20,9 @@ export const useHallTheme = (h: Hall | null | undefined) => {
 
 function Logo() {
   return (
-    <Link to="/" className="logo" aria-label="像素玩具城 首頁">
+    <Link to="/" className="logo" aria-label="8 Bit 玩具 首頁">
       <span className="logo-mark" aria-hidden><LogoMark size={40} /></span>
-      <span className="logo-text"><b>PIXEL TOY TOWN</b><small>像素玩具城</small></span>
+      <span className="logo-text"><b>8 Bit 玩具</b><small>8 BIT TOYS</small></span>
     </Link>
   )
 }

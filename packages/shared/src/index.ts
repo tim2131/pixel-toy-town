@@ -2,7 +2,7 @@
 import { z } from 'zod'
 
 /* ------------------------------------------------------------ 品牌與示範帳號 */
-export const BRAND = { name: '像素玩具城', en: 'PIXEL TOY TOWN', slogan: '走進每一棟樓，都是一個玩具世界' } as const
+export const BRAND = { name: '8 Bit 玩具', en: '8 BIT TOYS', slogan: '走進每一棟樓，都是一個玩具世界' } as const
 export const DEMO_PASSWORD = 'Demo1234!'
 export const ROLES = ['member', 'admin'] as const
 export type Role = (typeof ROLES)[number]
