@@ -1,5 +1,5 @@
 // 首頁：可以玩的像素街道＋「不玩也能逛」的四館入口、一番賞、主打與特價
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { HALL_INFO, type Hall, type KujiBox, type ProductCard as Card } from '@ptt/shared'
 import { Town } from '../map/Town'
@@ -17,13 +17,17 @@ export default function Home() {
   const go = useGo()
   const { data, error, loading, reload } = useFetch(() => api.get<HomeData>('/home'), [])
   useEffect(() => { document.title = '8 Bit 玩具｜走進像素小鎮逛玩具' }, [])
+  // 「直接進館」預設收起來：按地圖上的「直接進館」才展開並捲過去
+  const [quick, setQuick] = useState(false)
+  const quickRef = useRef<HTMLElement>(null)
+  const openQuick = () => { setQuick(true); requestAnimationFrame(() => quickRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }
 
   return (
     <div className="home">
       <h1 className="sr-only">8 Bit 玩具：操控人偶走進主題館逛玩具</h1>
-      <Town />
+      <Town onQuick={openQuick} />
 
-      <section className="home-sec" aria-labelledby="h-halls">
+      <section ref={quickRef} className="home-sec home-quick" aria-labelledby="h-halls" hidden={!quick}>
         <div className="sec-head"><h2 id="h-halls" className="px-title">直接進館</h2><p>不想走路？點一下就傳送過去。</p></div>
         <div className="hall-cards">
           {(data?.halls ?? (['kaiju', 'mecha', 'space', 'gacha'] as Hall[]).map((h) => ({ hall: h, count: 0, sale: 0 }))).map((h) => (

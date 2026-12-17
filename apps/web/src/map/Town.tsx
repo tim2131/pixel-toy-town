@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { HALL_INFO, STAMPS, type Hall } from '@ptt/shared'
 import { adjacentProp, BUILDINGS, buildingAt, CAT, doorAt, findPath, H, nearestWalkable, placeName, propAt, START, T, W, walkable, type Prop } from './town'
-import { drawActors, drawGuides, makeActors, updateActors } from './actors'
+import { carOnTile, drawActors, drawGuides, makeActors, updateActors } from './actors'
+import { takePendingDir } from '../components/Boot'
 import { renderLights, renderNight, renderStatic } from './art'
 import { catGrid, picoGrid, playerGrid, spriteCanvas, type Dir } from '../pixel/sprites'
 import { useGo } from '../components/Transition'
@@ -17,7 +18,7 @@ import { Px } from '../pixel/icons'
 const STEP_MS = 150
 interface Talk { lines: string[]; i: number; egg?: string }
 
-export function Town() {
+export function Town({ onQuick }: { onQuick?: () => void } = {}) {
   const go = useGo()
   const pico = usePico()
   const device = useDevice()
@@ -106,6 +107,8 @@ export function Town() {
         return
       }
       const d = KEYS[e.key]
+      // 第一次來看到操作說明時直接按方向鍵：關掉說明並開始走（不用先點滑鼠）
+      if (d && help) { closeHelp() }
       if (d) { e.preventDefault(); s.held = d; s.path = []; s.target = null; return }
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'z' || e.key === 'Z') {
         const door = doorAt(s.x, s.y)
@@ -119,7 +122,7 @@ export function Town() {
     window.addEventListener('keydown', down); window.addEventListener('keyup', up)
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [talk, enter, investigate])
+  }, [talk, enter, investigate, help])
 
   const advanceTalk = useCallback(() => {
     setTalk((t) => {
@@ -145,6 +148,9 @@ export function Town() {
     let raf = 0, lastPlace = '', lastDoor: Hall | null = null, lastNear: Prop | null = null, lastT = performance.now()
     const actors = makeActors()
     const s = st.current
+    // LOADING 時按的方向鍵：地圖一出現就走一步
+    const pd = takePendingDir()
+    if (pd) { if (help) closeHelp(); s.held = pd; setTimeout(() => { if (s.held === pd) s.held = '' }, 140) }
     const still = reducedMotion()
 
     const tryStep = (now: number) => {
@@ -158,6 +164,8 @@ export function Town() {
       s.dir = dir
       const nx = s.x + (dir === 'right' ? 1 : dir === 'left' ? -1 : 0), ny = s.y + (dir === 'down' ? 1 : dir === 'up' ? -1 : 0)
       if (!walkable(nx, ny)) { s.path = []; return }
+      // 前面那一格有車：停下來（點地圖走路的話，等車開過去再繼續走）
+      if (carOnTile(actors, nx, ny)) return
       if (next) s.path.shift()
       s.fx = s.x; s.fy = s.y; s.x = nx; s.y = ny; s.moving = true; s.t0 = now; s.frame++
       if (s.frame % 2) sfx('step')
@@ -267,6 +275,7 @@ export function Town() {
 
         <div className="town-hud">
           <span className="town-here" aria-live="polite"><Px name="home" size={14} /> {here}</span>
+          {onQuick && <button type="button" className="town-quick-btn" onClick={onQuick}>▶ 直接進館</button>}
           <button type="button" className="town-help-btn" onClick={() => setHelp(true)} aria-label="操作說明">?</button>
         </div>
 

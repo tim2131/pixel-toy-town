@@ -12,10 +12,13 @@
   b { font-family: var(--f-dot); font-weight: 400; font-size: 15px; line-height: 1.2; } small { font-family: var(--f-px); font-size: 7px; letter-spacing: .08em; color: var(--c, var(--pink)); }
 }
 .bldg-kaiju { --c: #ff6b4a; } .bldg-mecha { --c: #facc15; } .bldg-space { --c: #22d3ee; } .bldg-gacha { --c: #ff8fc8; }
-.town-hud { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+.town-hud { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none;
   > * { pointer-events: auto; }
 }
 .town-here { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: rgba(10, 6, 24, .8); border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--line); font-family: var(--f-dot); font-size: 14px; color: var(--yellow); }
+.town-quick-btn { margin-left: auto; height: 40px; padding: 0 14px; background: var(--yellow); color: #1a1030; border: 3px solid var(--ink); font-family: var(--f-dot); font-size: 16px; box-shadow: 0 3px 0 var(--ink); cursor: pointer; white-space: nowrap;
+  &:hover { filter: brightness(1.08); } &:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+}
 .town-help-btn { width: 40px; height: 40px; background: #fdfaf0; color: #283a73; border: 3px solid #283a73; border-radius: 50%; font-family: var(--f-px); font-size: 14px; box-shadow: 0 3px 0 var(--ink); }
 .town-prompt { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; max-width: calc(100% - 24px);
   background: rgba(10, 6, 24, .9); border: 3px solid var(--ink); box-shadow: 0 0 0 2px var(--yellow), 4px 4px 0 var(--ink); font-family: var(--f-dot); animation: toast-in .2s steps(3);

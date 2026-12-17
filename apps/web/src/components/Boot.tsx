@@ -11,6 +11,13 @@ import { LogoMark } from './Brand'
 // 自動化測試會設定這個旗標跳過開場；一般訪客不會寫入，所以每次打開網站都會看到
 const KEY = 'ptt:booted'
 export const shouldBoot = () => { try { return sessionStorage.getItem(KEY) !== '1' } catch { return true } }
+let bootDone: () => void = () => {}
+const DIRS: Record<string, 'up' | 'down' | 'left' | 'right'> = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' }
+let pendingDir: 'up' | 'down' | 'left' | 'right' | '' = ''
+/** LOADING 時按下的方向鍵（取一次就清掉） */
+export const takePendingDir = () => { const d = pendingDir; pendingDir = ''; return d }
+/** 開場 LOADING 結束時完成（沒有顯示 LOADING 就馬上完成）；主題館的開場動畫要等它，不然會在 LOADING 後面偷偷播掉 */
+export const whenBooted = new Promise<void>((ok) => { bootDone = ok; if (!shouldBoot()) ok() })
 
 /** 立體像素字：小畫布寫字 → 往右下疊深色做厚度 → 填上橫條漸層與掃描線 → 放大不模糊 */
 function drawLogo(c: HTMLCanvasElement) {
@@ -52,6 +59,7 @@ export function Boot({ onDone }: { onDone: () => void }) {
   const finish = () => {
     if (finished.current) return
     finished.current = true
+    bootDone()
     setLeaving(true)
     window.setTimeout(onDone, still ? 0 : 300)
   }
@@ -94,7 +102,8 @@ export function Boot({ onDone }: { onDone: () => void }) {
   }, [target])
 
   useEffect(() => {
-    const skip = () => { sfx('select'); finish() }
+    // 任意鍵略過；如果按的是方向鍵，記下來，地圖一出現人偶就照著走一步（第一下不會白按）
+    const skip = (e: KeyboardEvent) => { if (DIRS[e.key]) pendingDir = DIRS[e.key]; else sfx('select'); finish() }
     window.addEventListener('keydown', skip)
     return () => window.removeEventListener('keydown', skip)
     // eslint-disable-next-line react-hooks/exhaustive-deps

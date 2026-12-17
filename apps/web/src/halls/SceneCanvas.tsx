@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Hall } from '@ptt/shared'
 import { INTRO_MS } from './scenes'
+import { whenBooted } from '../components/Boot'
+import { kaijuTailReady, loadKaijuSprite } from './kaijuSprite'
 import { kaijuRealHero, kaijuRealIntro, kaijuRealOutro, makeLayers, markReveal, setKaijuDay } from './kaijuReal'
 import { createMecha } from './mechaArt'
 import { createSpace } from './spaceArt'
@@ -96,11 +98,16 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
   useEffect(() => {
     const c = ref.current
     if (!c) return
-    const total = INTRO_MS[hall] * (seen ? 0.45 : 1)
-    const startK = seen ? 0.42 : 0
+    // 看過的話播短版：從尾巴快要進場前開始（巨尾一定看得到），不是從撞完之後
+    const startK = seen ? 0.26 : 0
+    const total = INTRO_MS[hall] * (1 - startK)
     const painter = setup(c, hall, window.innerWidth, window.innerHeight, 'intro')
     const outMs = painter.outro ? OUTRO_MS[hall] ?? 0 : 0
-    const t0 = performance.now()
+    // 等 LOADING 畫面結束、怪獸館再等巨尾圖載好（最多 3 秒）才開始計時
+    let t0 = 0, ready = false
+    const waits: Promise<unknown>[] = [whenBooted]
+    if (hall === 'kaiju') { loadKaijuSprite(); waits.push(Promise.race([kaijuTailReady, new Promise((r) => setTimeout(r, 3000))])) }
+    void Promise.all(waits).then(() => { ready = true })
     let raf = 0, cue = 0, outAt = 0
     introBusy = true
     const remember = () => { try { sessionStorage.setItem(seenKey(hall), '1') } catch { /* 忽略 */ } }
@@ -122,7 +129,9 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
         painter.outro!(now, p)
         return
       }
-      const k = startK + ((now - t0) / total) * (1 - startK)
+      if (!ready) { painter.draw(now, startK); return }
+      if (!t0) t0 = now
+      const k = startK + (now - t0) / total
       painter.draw(now, Math.min(1, k))
       // 音效時間點
       if (hall === 'kaiju' && cue === 0 && k > 0.22) { cue = 1; sfx('roar') }

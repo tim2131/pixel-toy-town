@@ -23,11 +23,30 @@ export function makeActors() {
 }
 export type Actors = ReturnType<typeof makeActors>
 
+/**
+ * 怪獸踩裂的路面（CHASM，第 10～16 欄、第 19～22 列）把兩條橫向車道都截斷了，
+ * 車子要在裂縫前慢慢切到最下面那一列（第 23 列）繞過去，變成單線道，兩個方向輪流通過。
+ */
+const DETOUR = { x0: 8.2 * T, x1: 10.2 * T, x2: 17.8 * T, x3: 19.8 * T, y: 23.5 * T }
+const smooth = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v) }
+/** 橫向車道在某個車身中心位置的實際高度（繞過裂縫時往下切） */
+function laneY(lane: Car['lane'], pos: number) {
+  const base = LANES[lane]
+  if (lane !== 'e' && lane !== 'w') return base
+  const cx = pos - 17
+  const k = cx < DETOUR.x1 ? smooth((cx - DETOUR.x0) / (DETOUR.x1 - DETOUR.x0)) : smooth((DETOUR.x3 - cx) / (DETOUR.x3 - DETOUR.x2))
+  return base + (DETOUR.y - base) * k
+}
+/** 單線道（繞道）範圍：車身碰到這裡就算在繞道裡 */
+const ONE_LANE = { x0: DETOUR.x0 - 13, x1: DETOUR.x3 + 13 }
+const inOneLane = (c: Car, pos = c.pos) => (c.lane === 'e' || c.lane === 'w') && pos - 4 > ONE_LANE.x0 && pos - 30 < ONE_LANE.x1
+
 /** 車身的範圍（地圖像素）：橫向車道寬 26 高 14，縱向相反 */
 function carBox(lane: Car['lane'], pos: number) {
+  const ly = laneY(lane, pos)
   return lane === 'e' || lane === 'w'
-    ? { x0: pos - 30, x1: pos - 4, y0: LANES[lane] - 7, y1: LANES[lane] + 7 }
-    : { x0: LANES[lane] - 7, x1: LANES[lane] + 7, y0: pos - 30, y1: pos - 4 }
+    ? { x0: pos - 30, x1: pos - 4, y0: ly - 7, y1: ly + 7 }
+    : { x0: ly - 7, x1: ly + 7, y0: pos - 30, y1: pos - 4 }
 }
 type Box = ReturnType<typeof carBox>
 const hit = (a: Box, b: Box) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
@@ -53,7 +72,7 @@ export function updateActors(a: Actors, dt: number, player: { x: number; y: numb
     // 人偶：車頭前方 26px 以內，或是車身（含下一步）碰到人偶
     const ahead = c.pos + dirSign * 26
     const front = horiz
-      ? Math.abs(py - LANES[c.lane]) < 14 && (dirSign > 0 ? px > c.pos - 4 && px < ahead + 16 : px < c.pos - 26 && px > ahead - 46)
+      ? Math.abs(py - laneY(c.lane, c.pos)) < 14 && (dirSign > 0 ? px > c.pos - 4 && px < ahead + 16 : px < c.pos - 26 && px > ahead - 46)
       : Math.abs(px - LANES[c.lane]) < 14 && (dirSign > 0 ? py > c.pos - 4 && py < ahead + 16 : py < c.pos - 26 && py > ahead - 46)
     const nextBox = carBox(c.lane, nextPos)
     let stop = front || hit(nextBox, me)
@@ -67,6 +86,14 @@ export function updateActors(a: Actors, dt: number, player: { x: number; y: numb
     if (!stop && !hit(carBox(c.lane, c.pos), CROSS) && hit(nextBox, CROSS)) {
       for (const o of a.cars) if (horizontal(o.lane) !== horiz && hit(carBox(o.lane, o.pos), CROSS)) { stop = true; break }
     }
+    // 繞過裂縫的單線道：自己還沒進去、下一步會進去，而裡面有對向的車 → 在外面等
+    if (!stop && !inOneLane(c) && inOneLane(c, nextPos)) {
+      for (const o of a.cars) if (o !== c && horizontal(o.lane) && o.lane !== c.lane && inOneLane(o)) { stop = true; break }
+    }
+    // 單線道裡兩個方向的車互相保持距離（極少數同時進入的情況）
+    if (!stop && inOneLane(c, nextPos)) {
+      for (const o of a.cars) if (o !== c && horizontal(o.lane) && o.lane !== c.lane && hit(carBox(o.lane, o.pos), nextBox)) { stop = true; break }
+    }
     // （路口讓車只在「還沒進路口」時判斷，已經在路口裡的車會先開出去，不會兩邊互等卡死）
     if (stop) { c.wait += dt; continue }
     c.wait = 0
@@ -76,6 +103,12 @@ export function updateActors(a: Actors, dt: number, player: { x: number; y: numb
     n.p += n.dir * n.speed * dt
     if (n.p > 1) { n.p = 1; n.dir = -1 } else if (n.p < 0) { n.p = 0; n.dir = 1 }
   }
+}
+
+/** 這一格（地圖格座標）有沒有被車身佔住：人偶不能穿過車子，撞到車就停下來 */
+export function carOnTile(a: Actors, tx: number, ty: number) {
+  const tile: Box = { x0: tx * T + 2, x1: tx * T + 14, y0: ty * T + 2, y1: ty * T + 14 }
+  return a.cars.some((c) => hit(carBox(c.lane, c.pos), tile))
 }
 
 /** 車頭燈：短、窄、往前淡出的光錐 */
@@ -91,7 +124,7 @@ function beam(g: Ctx, x: number, y: number, dx: number, dy: number) {
 export function drawActors(g: Ctx, a: Actors, t: number, night: boolean) {
   for (const c of a.cars) {
     const horiz = c.lane === 'e' || c.lane === 'w'
-    const x = horiz ? c.pos - 30 : LANES[c.lane] - 7, y = horiz ? LANES[c.lane] - 7 : c.pos - 30
+    const x = horiz ? c.pos - 30 : LANES[c.lane] - 7, y = horiz ? Math.round(laneY(c.lane, c.pos)) - 7 : c.pos - 30
     if (horiz) {
       r(g, x, y, 26, 14, OUT); r(g, x + 1, y + 1, 24, 12, c.color); r(g, x + 7, y + 2, 11, 10, 'rgba(20,24,50,.85)'); r(g, x + 8, y + 3, 4, 2, 'rgba(255,255,255,.5)')
       const front = c.lane === 'e' ? x + 24 : x
