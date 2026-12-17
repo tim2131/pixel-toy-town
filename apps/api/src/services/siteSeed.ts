@@ -35,8 +35,9 @@ export async function seedSite(conn: PoolConnection, sbx: string, ids: { member:
 
   // ---- 評價：只從「已收貨」訂單裡挑會員與商品，跟真的流程一樣
   const bought = await q<{ user_id: number; product_id: number; hall: string; delivered_at: Date }>(conn,
-    `SELECT DISTINCT o.user_id, i.product_id, i.hall, o.delivered_at FROM orders o JOIN order_items i ON i.order_id = o.id
-     WHERE o.sandbox_id = ? AND o.status = 'delivered' AND i.product_id IS NOT NULL ORDER BY o.id`, [sbx])
+    // 不用 DISTINCT（重複的會員＋商品在下面用 seen 濾掉）：TiDB／MySQL 8 不允許 DISTINCT 搭配沒選出來的 ORDER BY 欄位
+    `SELECT o.id AS order_id, o.user_id, i.product_id, i.hall, o.delivered_at FROM orders o JOIN order_items i ON i.order_id = o.id
+     WHERE o.sandbox_id = ? AND o.status = 'delivered' AND i.product_id IS NOT NULL ORDER BY o.id, i.id`, [sbx])
   const seen = new Set<string>()
   const rows: unknown[][] = []
   bought.forEach((b, i) => {
