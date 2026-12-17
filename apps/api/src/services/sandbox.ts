@@ -161,7 +161,7 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
   // ---- 操作紀錄
   const LOGS: [number, string, string, string][] = [
     [14, '開抽一番賞', '巨獸襲來一番賞', '80 籤'], [9, '新增商品', '鐵橋爬行獸 RAIL', '上架・新品'], [6, '設定特價', '星雲投影燈', '1,680 → 1,290'],
-    [5, '出貨', '訂單 15 筆', '批次出貨'], [3, '調整庫存', 'VX-07 先鋒號', '+20'], [2, '新增優惠碼', 'PIXEL10', '滿 1,000 打 9 折'], [0, '登入', DEMO[1].name, '後台登入'],
+    [5, '出貨', '訂單 15 筆', '批次出貨'], [3, '調整庫存', 'VX-07 先鋒號', '+20'], [2, '新增優惠碼', '8BIT10', '滿 1,000 打 9 折'], [0, '登入', DEMO[1].name, '後台登入'],
   ]
   await exec(conn, 'INSERT INTO admin_logs (sandbox_id, user_id, action, target, detail, created_at) VALUES ?', [LOGS.map(([d, a, t, x], i) => [sbx, admin, a, t, x, ago(d, 9 + i, LOGS.length - i)])])
 

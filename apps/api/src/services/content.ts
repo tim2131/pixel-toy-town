@@ -197,7 +197,7 @@ export const KUJI: SeedKuji[] = [
 
 export const COUPONS = [
   { code: 'WELCOME100', kind: 'amount', value: 100, minSpend: 800, usageLimit: 0, expires: 90, active: true },
-  { code: 'PIXEL10', kind: 'percent', value: 10, minSpend: 1000, usageLimit: 200, expires: 30, active: true },
+  { code: '8BIT10', kind: 'percent', value: 10, minSpend: 1000, usageLimit: 200, expires: 30, active: true },
   { code: 'SUMMER2026', kind: 'amount', value: 200, minSpend: 2000, usageLimit: 100, expires: -20, active: true },
 ] as const
 
