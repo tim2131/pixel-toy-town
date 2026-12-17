@@ -171,7 +171,7 @@ const pathPoly = (ctx: Ctx, poly: number[], ox: number, oy: number) => { ctx.beg
  * x, y 是房子左上角（CSS px），gh 是重力（每單位時間平方的下墜距離）。
  * 被掃到前一瞬間牆面先龜裂、整片往內凹；被掃到後碎片翻滾飛出（有斷面亮邊與裂縫暗線），塵土一團團炸開。
  */
-export function drawHouse(ctx: Ctx, H: House, x: number, y: number, hit: (col: number) => number, gh: number, dir = -1) {
+export function drawHouse(ctx: Ctx, H: House, x: number, y: number, hit: (col: number) => number, gh: number, dir = -1, split = false) {
   const q = H.c.width / H.w
   // 還沒被碰到的部分：合成一個路徑一次畫完（各塊分開裁切會在接縫露出細細的亮線）
   ctx.save(); ctx.beginPath()
@@ -220,13 +220,24 @@ export function drawHouse(ctx: Ctx, H: House, x: number, y: number, hit: (col: n
     ctx.save(); ctx.beginPath(); ctx.moveTo(x, y + H.h); for (let i = 0; i <= 16; i++) ctx.lineTo(x + (i / 16) * H.w, y + H.h - stub * (0.4 + ((i * 7) % 5) / 6)); ctx.lineTo(x + H.w, y + H.h); ctx.closePath(); ctx.clip()
     ctx.drawImage(H.c, 0, 0, H.c.width, H.c.height, x, y, H.w, H.h); ctx.fillStyle = 'rgba(10,6,4,.45)'; ctx.fillRect(x, y + H.h - stub, H.w, stub); ctx.restore()
   }
-  // 木條、瓦片、玻璃、木屑（快的拉出動態模糊）
-  for (const b of H.bits) {
+  drawBits(ctx, H, x, y, hit, gh, dir, split ? 1 : 0)
+}
+
+/**
+ * 木條、瓦片、玻璃、木屑。layer：0＝全部、1＝後面那一層（畫在巨尾後面）、2＝前面那一層
+ * （每四片挑一片，離鏡頭比較近：飛得比較快、看起來比較大，畫在巨尾前面，碎片才會「從尾巴前面」飛過去）
+ */
+export function drawBits(ctx: Ctx, H: House, x: number, y: number, hit: (col: number) => number, gh: number, dir = -1, layer: 0 | 1 | 2 = 0) {
+  for (let i = 0; i < H.bits.length; i++) {
+    const front = i % 4 === 0
+    if ((layer === 1 && front) || (layer === 2 && !front)) continue
+    const b = H.bits[i]
     const p = hit(b.col)
     if (p <= 0) continue
+    const near = layer === 2 ? 1.3 : 1
     const e = 1 - Math.pow(1 - Math.min(1, p * 1.3), 2)
-    const bx = x + b.x * H.w - dir * b.vx * H.w * 1.1 * e, by = y + b.y * H.h + b.vy * H.h * 0.6 * e + gh * 1.8 * p * p
-    const s = b.s * H.w * 0.026
+    const bx = x + b.x * H.w - dir * b.vx * H.w * 1.1 * near * e, by = y + b.y * H.h + b.vy * H.h * 0.6 * near * e + gh * 1.8 * near * p * p
+    const s = b.s * H.w * 0.026 * near
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p * 0.8)
     ctx.translate(bx, by); ctx.rotate(b.vr * p)
     if (b.kind === 0) { ctx.fillStyle = '#5a4330'; ctx.fillRect(-s * 2, -s * 0.25, s * 4, s * 0.5); ctx.fillStyle = 'rgba(255,230,190,.25)'; ctx.fillRect(-s * 2, -s * 0.25, s * 4, 1) }

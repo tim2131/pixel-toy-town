@@ -44,3 +44,6 @@
 .help-tip { margin: 14px 0 0; font-size: 14px; color: #555570; }
 .help-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 [data-mode='day'] .town { background: #5d9e3e; }
+
+// 首頁還沒按「直接進館」時只有滿版遊戲：頁尾藏起來，整頁不會多出捲軸
+body.home-game { .foot { display: none; } .town { border-bottom: 0; } }

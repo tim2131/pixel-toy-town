@@ -83,8 +83,12 @@ export function Town({ onQuick }: { onQuick?: () => void } = {}) {
     const ro = new ResizeObserver(() => {
       const full = parent.clientWidth
       const hud = document.querySelector('.hud')?.clientHeight ?? 64
+      // 首頁就是一個滿版的遊戲畫面：扣掉頁首（手機再扣掉底部導覽列），剛好塞滿整個視窗
+      const tab = document.querySelector('.tabbar') as HTMLElement | null
+      const tabH = tab && getComputedStyle(tab).display !== 'none' ? tab.offsetHeight : 0
       const scale = full < 768 ? 2.25 : full < 1100 ? 2.6 : 3
-      const h = Math.min(H * T * scale, Math.max(340, full < 768 ? window.innerHeight * 0.62 : window.innerHeight - hud - 70))
+      const top = Math.max(hud, parent.getBoundingClientRect().top + window.scrollY)
+      const h = Math.min(H * T * scale, Math.max(320, window.innerHeight - top - tabH))
       setView({ scale, w: Math.min(full, W * T * scale), h: Math.floor(h) })
     })
     ro.observe(parent)

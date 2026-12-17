@@ -122,7 +122,7 @@ export function Layout() {
                 <b>客服</b><Link to="/faq">常見問題</Link><Link to="/contact">聯絡我們</Link><Link to="/about">關於我們</Link><Link to="/privacy">隱私權政策</Link><Link to="/terms">服務條款</Link>
               </nav>
               <p className="foot-note">作品集示範網站：商品、角色與品牌皆為原創虛構，付款為模擬流程，不會產生任何費用。</p>
-              <p className="foot-note">怪獸館的荒頸獸改作自 3D 模型〈<a href="https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449" target="_blank" rel="noopener noreferrer">Tyrant King - Tyrannosaurus</a>〉by Marcel Schanz，<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>（加上背棘、頸刺、白眼並重新擺姿勢與打光）。</p>
+              <p className="foot-note">怪獸館的荒頸獸改作自 3D 模型〈<a href="https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449" target="_blank" rel="noopener noreferrer">Tyrant King - Tyrannosaurus</a>〉by Marcel Schanz 與〈<a href="https://sketchfab.com/3d-models/muscular-lizardman-a4daa89bdf204a9cb04f23b18fa1e0c9" target="_blank" rel="noopener noreferrer">Muscular Lizardman</a>〉by Roch（手臂），皆為 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>（改成巨獸體型、移植手臂、加上背棘與白眼，重新綁定動畫與打光）。</p>
             </div>
           </footer>
         )}

@@ -21,6 +21,8 @@ export default function Home() {
   const [quick, setQuick] = useState(false)
   const quickRef = useRef<HTMLElement>(null)
   const openQuick = () => { setQuick(true); requestAnimationFrame(() => quickRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }
+  // 還沒按「直接進館」時，首頁只有滿版的遊戲畫面（頁尾也先藏起來，不會捲到下面）
+  useEffect(() => { document.body.classList.toggle('home-game', !quick); return () => document.body.classList.remove('home-game') }, [quick])
 
   return (
     <div className="home">
@@ -46,9 +48,9 @@ export default function Home() {
         </div>
       </section>
 
-      {loading && !data && <Loading />}
-      {error && <ErrorBox message={error} onRetry={reload} />}
-      {data && (
+      {quick && loading && !data && <Loading />}
+      {quick && error && <ErrorBox message={error} onRetry={reload} />}
+      {quick && data && (
         <>
           <section className="home-sec" aria-labelledby="h-kuji">
             <div className="sec-head"><h2 id="h-kuji" className="px-title">一番賞・開抽中</h2><Link to="/kuji" className="sec-more">全部一番賞 ▶</Link></div>

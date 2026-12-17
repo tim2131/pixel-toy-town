@@ -81,7 +81,7 @@ export function HallScene({ hall, className = '' }: { hall: Hall; className?: st
 const seenKey = (h: Hall) => `ptt:intro:${h}`
 
 /** 收尾（粉塵散開、露出網頁）的長度；只有怪獸館有 */
-const OUTRO_MS: Partial<Record<Hall, number>> = { kaiju: 2200 }
+const OUTRO_MS: Partial<Record<Hall, number>> = { kaiju: 1800 }
 
 /**
  * 進館開場：第一次完整播放；同一次瀏覽再進來播短版；任何鍵或點擊略過。
@@ -98,15 +98,15 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
   useEffect(() => {
     const c = ref.current
     if (!c) return
-    // 看過的話播短版：從尾巴快要進場前開始（巨尾一定看得到），不是從撞完之後
-    const startK = seen ? 0.26 : 0
+    // 看過的話播短版：怪獸館從巨獸的腿浮現前開始（踩地、甩尾一定看得到）；其他館從中段開始
+    const startK = seen ? (hall === 'kaiju' ? 0.15 : 0.26) : 0
     const total = INTRO_MS[hall] * (1 - startK)
     const painter = setup(c, hall, window.innerWidth, window.innerHeight, 'intro')
     const outMs = painter.outro ? OUTRO_MS[hall] ?? 0 : 0
-    // 等 LOADING 畫面結束、怪獸館再等巨尾圖載好（最多 3 秒）才開始計時
+    // 等 LOADING 畫面結束、怪獸館再等開場掃尾的影格載好（最多 6 秒）才開始計時
     let t0 = 0, ready = false
     const waits: Promise<unknown>[] = [whenBooted]
-    if (hall === 'kaiju') { loadKaijuSprite(); waits.push(Promise.race([kaijuTailReady, new Promise((r) => setTimeout(r, 3000))])) }
+    if (hall === 'kaiju') { loadKaijuSprite(); waits.push(Promise.race([kaijuTailReady, new Promise((r) => setTimeout(r, 6000))])) }
     void Promise.all(waits).then(() => { ready = true })
     let raf = 0, cue = 0, outAt = 0
     introBusy = true
