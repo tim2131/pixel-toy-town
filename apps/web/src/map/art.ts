@@ -2,7 +2,7 @@
 import { rng } from '../pixel/grid'
 import { box, ground, hline, OUT, prop, px, r, text3, vline, type Ctx, type Mode } from './paint'
 import { BUILDINGS, CAT, H, PROPS, T, W, type Building, type Prop } from './town'
-import { drawPixelKaiju, kaijuState, pcircle } from './kaiju8'
+import { drawPixelKaiju, kaijuState, KS, pcircle } from './kaiju8'
 
 const byId = (id: string) => PROPS.find((p) => p.id === id)!
 
@@ -369,8 +369,28 @@ function smoke(g: Ctx, x: number, y: number, s: number, t: number, i: number, ni
   g.globalAlpha = 1
 }
 
-/** 怪獸館屋頂上的 8-bit 怪獸（位置固定，給夜間光池用） */
-export const KAIJU_POS = { x: 7 * T + 128, y: 4 * T - 50 }
+/** 8-bit 怪獸（位置固定，給夜間光池用） */
+/** 站在玩具舖（wood2）後面、跟怪獸館一樣高；腳底對齊怪獸館的地面（第 14 格） */
+export const KAIJU_POS = { x: 17.5 * T, y: 14 * T - 39 * KS }
+
+/** 怪獸破壞中：噴火時怪獸館右側屋頂的磚瓦往下掉、冒出火花；平常也有零星碎石從鐘樓掉下來 */
+function kaijuDamage(g: Ctx, t: number) {
+  const { breath } = kaijuState(t)
+  const hall = BUILDINGS[0], rx = (hall.x + hall.w) * T, ry = hall.y * T
+  if (breath >= 0.15) {
+    for (let i = 0; i < 10; i++) {
+      const q = ((t / 900) + i * 0.1) % 1
+      const x = rx - 20 - (i * 23) % 120 + Math.sin(i) * 6, y = ry + 6 + q * q * 140
+      r(g, Math.round(x), Math.round(y), 4, 3, OUT); r(g, Math.round(x) + 1, Math.round(y) + 1, 2, 1, i % 2 ? '#7a6550' : '#a0522d')
+    }
+    for (let i = 0; i < 8; i++) { const q = ((t / 400) + i * 0.125) % 1; px(g, rx - 40 - (i * 17) % 90, ry + 20 - q * 30, i % 2 ? '#ffd23f' : '#ff6a2b') }
+  }
+  const tower = byId('clock')
+  for (let i = 0; i < 3; i++) {
+    const q = ((t / 1700) + i / 3) % 1
+    r(g, Math.round(tower.x * T + tower.w * T - 6 + i * 3), Math.round(tower.y * T + 40 + q * q * 100), 3, 3, '#5b4a3b')
+  }
+}
 
 export function renderLights(ctx: Ctx, t: number, night = true) {
   const blink = (period: number, phase = 0) => Math.floor((t + phase) / period) % 2 === 0
@@ -379,6 +399,9 @@ export function renderLights(ctx: Ctx, t: number, night = true) {
   const rand = rng(Math.floor(t / 90))
   for (let i = 0; i < 18; i++) { const fx = rand() * 28 * T, fy = ((rand() * 18 * T) - (t / 30) % (18 * T) + 18 * T) % (18 * T); px(ctx, fx, fy, rand() < 0.5 ? '#ffb347' : '#ff6a2b') }
   drawPixelKaiju(ctx, KAIJU_POS.x, KAIJU_POS.y, t)
+  // 玩具舖、招牌在怪獸前面（比較靠近鏡頭），蓋回去，怪獸的腳就像踩在玩具舖後面
+  for (const id of ['wood2', 'sign', 'kpole2']) { const p = byId(id); if (BIG[p.kind]) BIG[p.kind]!(ctx, p); else prop(ctx, p, night ? 'night' : 'day') }
+  kaijuDamage(ctx, t)
   const sign = byId('sign'), on = Math.floor(t / 180) % 14 > 2
   text3(ctx, 'OPEN', sign.x * T + 9, sign.y * T + 2, on ? '#ff4fa3' : '#5a1f45')
   text3(ctx, 'TOYS', sign.x * T + 25, sign.y * T + 8, on ? '#4ff0e0' : '#1f4f4a')
@@ -428,8 +451,8 @@ export function renderNight(ctx: Ctx, t: number, mapW: number, mapH: number) {
   FIRES.forEach((f, i) => pool(f.x, f.y - 6, 46 * f.s, 34 * f.s, '255,120,40', 0.3 + Math.sin(t / 90 + i) * 0.06))
   // 怪獸：背鰭蓄力時發光、噴火時照亮整片屋頂與廢墟
   const ks = kaijuState(t)
-  if (ks.glow > 0) pool(KAIJU_POS.x + 56, KAIJU_POS.y + 30, 60, 46, '255,150,60', 0.28 * ks.glow)
-  if (ks.breath >= 0) { const b = Math.min(1, ks.breath * 4) * (ks.breath > 0.85 ? 1 - (ks.breath - 0.85) / 0.15 : 1); pool(KAIJU_POS.x - 50, KAIJU_POS.y + 70, 150, 90, '255,140,50', 0.5 * b) }
+  if (ks.glow > 0) pool(KAIJU_POS.x + 28 * KS, KAIJU_POS.y + 15 * KS, 30 * KS, 23 * KS, '255,150,60', 0.28 * ks.glow)
+  if (ks.breath >= 0) { const b = Math.min(1, ks.breath * 4) * (ks.breath > 0.85 ? 1 - (ks.breath - 0.85) / 0.15 : 1); pool(KAIJU_POS.x - 50 * KS / 2, KAIJU_POS.y + 16 * KS, 60 * KS, 36 * KS, '255,140,50', 0.5 * b) }
   // 防空探照燈：兩道光柱在夜空來回掃
   for (const [id, ph] of [['sl1', 0], ['sl2', 2.1]] as const) {
     const b = byId(id), bx = b.x * T + 8, by = b.y * T + 3

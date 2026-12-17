@@ -4,7 +4,7 @@
 import { OUT } from './paint'
 
 const KW = 48, KH = 40
-export const KS = 2 // 放大倍率
+export const KS = 4 // 放大倍率：跟怪獸館一樣高（約 10 格）
 type Ctx = CanvasRenderingContext2D
 
 // 部位編號
@@ -139,21 +139,40 @@ export function kaijuState(t: number) {
 }
 
 /**
- * 在 (x, y) 畫出怪獸（x, y 是精靈圖左上角），面向左。
+ * 在 (x, y) 畫出怪獸（x, y 是精靈圖左上角），面向左，站在玩具舖後面。
+ * 動作：呼吸起伏、甩尾、每隔一段時間重重踩一步（腳下揚起塵土），背鰭充能後往前傾、張嘴噴火燒向怪獸館。
  * 回傳嘴巴的位置，給火柱與夜間光池用。
  */
 export function drawPixelKaiju(g: Ctx, x: number, y: number, t: number) {
   const { glow, breath } = kaijuState(t)
   const tail = [0, 1, 0, -1][Math.floor(t / 380) % 4]
-  const bob = breath >= 0 ? (Math.floor(t / 60) % 2) : Math.floor(t / 650) % 2
+  // 踩步：每 2.4 秒抬起再踩下（身體先抬高 2 格再重重落下）
+  const sp = (t % 2400) / 2400
+  const stomp = sp < 0.12 ? -Math.round(Math.sin((sp / 0.12) * Math.PI) * 2) : 0
+  const bob = (breath >= 0 ? (Math.floor(t / 60) % 2) : Math.floor(t / 650) % 2) + stomp
+  // 噴火時身體往前傾（以腳底為軸轉一點點）
+  const lean = breath >= 0 ? -0.06 * Math.min(1, breath * 6) * (breath > 0.85 ? (1 - breath) / 0.15 : 1) : glow > 0 && breath < 0 ? 0.02 * glow : 0
   const glowStep = Math.round(glow * 6) / 6
   const smooth = g.imageSmoothingEnabled
   g.imageSmoothingEnabled = false
   // 影子
   g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 14 * KS, y + 38 * KS, 26 * KS, 3 * KS)
+  const fx = x + 24 * KS, fy = y + 38 * KS
+  g.save(); g.translate(fx, fy); g.rotate(lean); g.translate(-fx, -fy)
   g.drawImage(frame(tail, breath >= 0, glowStep), Math.round(x), Math.round(y + bob * KS), KW * KS, KH * KS)
+  g.restore()
   g.imageSmoothingEnabled = smooth
-  const mouth = { x: x + 4 * KS, y: y + 15 * KS + bob * KS }
+  // 踩下去的瞬間：腳下噴出塵土與碎石
+  if (sp >= 0.12 && sp < 0.32) {
+    const q = (sp - 0.12) / 0.2
+    g.fillStyle = `rgba(120,100,80,${0.6 * (1 - q)})`
+    for (const [ox, d] of [[18, -1], [24, 1], [30, 1], [14, -1]] as const) pcircle(g, x + ox * KS + d * q * 26, y + 37 * KS - q * 10, 4 + q * 10)
+    g.fillStyle = '#5b4a3b'
+    for (let i = 0; i < 6; i++) g.fillRect(Math.round(x + (16 + i * 3) * KS + (i % 2 ? 1 : -1) * q * 30), Math.round(y + 36 * KS - Math.sin(q * Math.PI) * (14 + i * 3)), 3, 3)
+  }
+  const ca = Math.cos(lean), sa = Math.sin(lean)
+  const mx0 = x + 4 * KS - fx, my0 = y + 15 * KS + bob * KS - fy
+  const mouth = { x: fx + mx0 * ca - my0 * sa, y: fy + mx0 * sa + my0 * ca }
   if (breath >= 0) breathFire(g, mouth.x, mouth.y, t, breath)
   return { mouth, glow, breath }
 }
@@ -161,15 +180,15 @@ export function drawPixelKaiju(g: Ctx, x: number, y: number, t: number) {
 /** 火柱：往左下噴，越遠越粗、從白熱到暗紅再變成煙 */
 function breathFire(g: Ctx, mx: number, my: number, t: number, p: number) {
   const grow = Math.min(1, p * 4), fade = p > 0.85 ? 1 - (p - 0.85) / 0.15 : 1
-  const L = 172 * grow, dx = -0.93, dy = 0.37, nx = -dy, ny = dx
+  const S = KS / 2, L = 118 * S * grow, dx = -0.99, dy = 0.06, nx = -dy, ny = dx
   const N = 34
   g.save(); g.globalAlpha = fade
   for (let i = N; i >= 0; i--) {
     const u = i / N, dist = u * L
-    const wob = Math.sin(t / 45 + i * 1.7) * u * 7 + Math.sin(t / 90 + i) * u * 3
-    const cx = mx + dx * dist + nx * wob, cy = my + dy * dist + ny * wob + u * u * 10
-    const rad = 2 + u * 13 + (Math.sin(t / 30 + i * 3) > 0.6 ? 2 : 0)
-    if (u > 0.82) { g.fillStyle = `rgba(48,36,30,${0.75 * (1 - (u - 0.82) / 0.18)})`; pcircle(g, cx, cy - (u - 0.82) * 40, rad + 2) }
+    const wob = (Math.sin(t / 45 + i * 1.7) * u * 7 + Math.sin(t / 90 + i) * u * 3) * S
+    const cx = mx + dx * dist + nx * wob, cy = my + dy * dist + ny * wob + u * u * 10 * S
+    const rad = Math.round((2 + u * 13 + (Math.sin(t / 30 + i * 3) > 0.6 ? 2 : 0)) * S)
+    if (u > 0.82) { g.fillStyle = `rgba(48,36,30,${0.75 * (1 - (u - 0.82) / 0.18)})`; pcircle(g, cx, cy - (u - 0.82) * 40 * S, rad + 2) }
     g.fillStyle = u < 0.12 ? '#fff6c8' : u < 0.35 ? '#ffd23f' : u < 0.6 ? '#ff8a1f' : u < 0.82 ? '#e0401f' : '#9a2a14'
     pcircle(g, cx, cy, rad)
     if (u < 0.7) { g.fillStyle = u < 0.3 ? '#ffffff' : '#ffe05a'; pcircle(g, cx, cy, Math.max(2, rad * 0.45)) }
