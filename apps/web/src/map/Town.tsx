@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { HALL_INFO, STAMPS, type Hall } from '@ptt/shared'
 import { adjacentProp, BUILDINGS, buildingAt, CAT, doorAt, findPath, H, nearestWalkable, placeName, propAt, START, T, W, walkable, type Prop } from './town'
-import { drawActors, makeActors, updateActors } from './actors'
+import { drawActors, drawGuides, makeActors, updateActors } from './actors'
 import { renderLights, renderNight, renderStatic } from './art'
 import { catGrid, picoGrid, playerGrid, spriteCanvas, type Dir } from '../pixel/sprites'
 import { useGo } from '../components/Transition'
@@ -190,6 +190,7 @@ export function Town() {
       const dt = Math.min(100, now - lastT); lastT = now
       if (!still) updateActors(actors, dt, s)
       drawActors(ctx, actors, now, night)
+      drawGuides(ctx, still ? 0 : now, s)
       renderLights(ctx, still ? 0 : now, night)
       // 屋頂的貓
       ctx.drawImage(spriteCanvas(`cat${Math.floor(now / 500) % 2}`, () => catGrid(Math.floor(now / 500) % 2)), CAT.x * T + 3, CAT.y * T + 4)
@@ -277,8 +278,8 @@ export function Town() {
         )}
         {!atDoor && near && !talk && (
           <div className="town-prompt">
-            <span>這裡好像有什麼……</span>
-            <button type="button" className="btn btn-primary" onClick={() => investigate(near)}>{device === 'desktop' ? '調查（Enter）' : '調查'}</button>
+            <span>{near.kind === 'guide' ? '館員好像有話要說！' : '這裡好像有什麼……'}</span>
+            <button type="button" className="btn btn-primary" onClick={() => investigate(near)}>{near.kind === 'guide' ? (device === 'desktop' ? '對話（Enter）' : '對話') : device === 'desktop' ? '調查（Enter）' : '調查'}</button>
           </div>
         )}
 

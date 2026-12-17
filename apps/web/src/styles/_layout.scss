@@ -101,7 +101,7 @@ main { flex: 1; outline: none; }
 /* ------------------------------------------------------------ 開場 LOADING（街機標題畫面，固定深色） */
 .boot { position: fixed; inset: 0; z-index: 300; display: grid; grid-template-rows: auto 1fr auto; padding: max(18px, env(safe-area-inset-top)) max(16px, 4vw) max(18px, env(safe-area-inset-bottom));
   background: radial-gradient(ellipse at 50% 45%, #1a1030 0%, #0a0612 70%); color: #f4eeff; font-family: 'Press Start 2P', monospace; cursor: pointer; overflow: hidden;
-  transition: opacity .42s steps(6), transform .42s steps(6);
+  transition: opacity .3s steps(5), transform .3s steps(5);
   &::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .28) 0 1px, transparent 1px 3px); z-index: 2; }
   &::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, .55)); animation: crt-flick 4s steps(1) infinite; z-index: 2; }
   &.leaving { opacity: 0; transform: scale(1.04); }

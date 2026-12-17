@@ -1,5 +1,5 @@
 // 開場 LOADING：街機標題畫面（分數列、立體像素字、主角原地跑、NOW LOADING 進度條、CRT 掃描線）
-// 進度是真的：連線資料 → 字體 → 首頁畫面；同一次瀏覽只出現一次，任意鍵或點一下可以略過
+// 進度是真的：連線資料 → 字體 → 首頁畫面；每次打開網站（含重新整理）都會出現，站內換頁不會；任意鍵或點一下可以略過
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { reducedMotion } from '../lib/prefs'
@@ -8,6 +8,7 @@ import { picoGrid, playerGrid, spriteCanvas } from '../pixel/sprites'
 import { whenSession } from '../lib/session'
 import { LogoMark } from './Brand'
 
+// 自動化測試會設定這個旗標跳過開場；一般訪客不會寫入，所以每次打開網站都會看到
 const KEY = 'ptt:booted'
 export const shouldBoot = () => { try { return sessionStorage.getItem(KEY) !== '1' } catch { return true } }
 
@@ -51,9 +52,8 @@ export function Boot({ onDone }: { onDone: () => void }) {
   const finish = () => {
     if (finished.current) return
     finished.current = true
-    try { sessionStorage.setItem(KEY, '1') } catch { /* 忽略 */ }
     setLeaving(true)
-    window.setTimeout(onDone, still ? 0 : 420)
+    window.setTimeout(onDone, still ? 0 : 300)
   }
 
   // 真實進度：連線（45%）→ 字體（25%）→ 首頁畫面（30%）
@@ -71,11 +71,13 @@ export function Boot({ onDone }: { onDone: () => void }) {
       await Promise.race([import('../pages/Home'), new Promise((r) => setTimeout(r, 2000))])
       if (!alive) return
       setTarget(100)
-      // 最少停留一下讓人看到畫面（減少動態時不停留）
-      const min = still ? 0 : 1600
-      window.setTimeout(() => { if (alive) finish() }, Math.max(0, min - (performance.now() - t0)) + (still ? 0 : 450))
+      // 最少停留一下讓人看到畫面（減少動態時不停留）；進度到 100% 後只多停 0.2 秒
+      const min = still ? 0 : 900
+      window.setTimeout(() => { if (alive) finish() }, Math.max(0, min - (performance.now() - t0)) + (still ? 0 : 200))
     })()
-    return () => { alive = false }
+    // 上限 2.5 秒：伺服器冷啟動或網路慢時也不讓人乾等，資料在背景繼續載入
+    const cap = window.setTimeout(() => { if (alive) finish() }, 2500)
+    return () => { alive = false; window.clearTimeout(cap) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -84,7 +86,7 @@ export function Boot({ onDone }: { onDone: () => void }) {
     let raf = 0, last = 0
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
-      setShown((v) => (v < target ? Math.min(target, v + Math.max(0.6, (target - v) * 0.08)) : v))
+      setShown((v) => (v < target ? Math.min(target, v + Math.max(1.5, (target - v) * 0.2)) : v))
       if (now - last > 140) { last = now; setFrame((n) => n + 1) }
     }
     raf = requestAnimationFrame(loop)

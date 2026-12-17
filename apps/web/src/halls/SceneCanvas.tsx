@@ -19,8 +19,10 @@ let introBusy = false
 
 function setup(c: HTMLCanvasElement, hall: Hall, cssW: number, cssH: number, mode: 'hero' | 'intro'): Painter {
   const ctx = c.getContext('2d')!
-  // 開場是全螢幕、只播幾秒，可以清楚一點；頁首循環背景解析度壓低省電
-  const dpr = Math.min(window.devicePixelRatio || 1, mode === 'intro' ? 1.5 : 1.25)
+  // 開場是全螢幕、只播幾秒，可以清楚一點；頁首循環背景解析度壓低省電。
+  // 怪獸館有老新聞片的顆粒和霧，高解析度看不出差別，固定 1 倍；畫布總像素也設上限（大螢幕不會拖慢電腦）
+  const cap = hall === 'kaiju' ? 1 : mode === 'intro' ? 1.5 : 1.25
+  const dpr = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(1_600_000 / Math.max(1, cssW * cssH)))
   c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr)
   c.style.imageRendering = 'auto'
   if (hall === 'kaiju') {

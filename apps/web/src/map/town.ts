@@ -16,6 +16,7 @@ export type PropKind =
   | 'rocket' | 'dish' | 'kiosk' | 'globe'
   | 'gachapon' | 'arcade' | 'candy' | 'cotton' | 'balloon'
   | 'block'
+  | 'guide'
   | 'sandbag' | 'hedgehog' | 'searchlight' | 'poster' | 'crater' | 'bike' | 'planter' | 'barrels' | 'floodlight' | 'mechhand' | 'rover' | 'astro' | 'carousel' | 'icecart' | 'tram'
 export interface Prop { id: string; kind: PropKind; x: number; y: number; w: number; h: number; solid: boolean; egg?: StampCode; say?: string[]; v?: number }
 
@@ -28,7 +29,36 @@ export const BUILDINGS: Building[] = [
 
 const P = (id: string, kind: PropKind, x: number, y: number, w = 1, h = 1, solid = true, extra: Partial<Prop> = {}): Prop => ({ id, kind, x, y, w, h, solid, ...extra })
 
+/** 各館門口的館員：頭上有驚嘆號，走到旁邊對話會介紹這個館（站在門的右邊兩格，不擋門也不擋路） */
+export const GUIDES: (Prop & { hall: Hall })[] = [
+  { id: 'guide_kaiju', hall: 'kaiju', kind: 'guide', x: 16, y: 14, w: 1, h: 1, solid: true, say: [
+    '防空隊員：「站住！……啊，是客人啊，嚇我一跳。」',
+    '「這裡是怪獸館・廢墟劇場。專賣軟膠怪獸、可動公仔，還有可以擺成戰場的廢墟場景組。」',
+    '「系列有深海甦醒、火山巨獸、鋼鐵外殼、廢墟場景。每隻都標了體型、破壞力跟稀有度。」',
+    '「進去的時候小心，巨獸的尾巴偶爾會掃過來。……我說真的。」',
+  ] },
+  { id: 'guide_mecha', hall: 'mecha', kind: 'guide', x: 52, y: 14, w: 1, h: 1, solid: true, say: [
+    '整備員：「歡迎來到機甲館・第七格納庫！」',
+    '「我們有組裝模型、合金機體和武裝配件。從一包零件組到可以出擊，全部都在這裡。」',
+    '「商品頁會寫可動關節幾處、零件幾件、組裝難度幾顆星，新手先挑一到兩顆星的。」',
+    '「系列分先鋒部隊、重裝工兵、高速偵察跟武裝配件。整備完畢，請出擊！」',
+  ] },
+  { id: 'guide_space', hall: 'space', kind: 'guide', x: 16, y: 37, w: 1, h: 1, solid: true, say: [
+    '地勤人員：「軌道站地勤報告：發射窗口開啟中。」',
+    '「太空館賣火箭、太空人，還有會發光、會轉動的宇宙玩具和觀星教具。」',
+    '「系列有登月計畫、深空探測、星際艦隊、觀星教具。每件都有任務代號跟探索難度。」',
+    '「倒數完畢就可以進站了。三、二、一……」',
+  ] },
+  { id: 'guide_gacha', hall: 'gacha', kind: 'guide', x: 52, y: 37, w: 1, h: 1, solid: true, say: [
+    '糖果店員：「歡迎光臨扭蛋館・糖果扭蛋屋～」',
+    '「這裡是一盒一驚喜：扭蛋、盲盒、迷你玩偶跟吊飾都有。」',
+    '「系列有甜點小動物、夜市小吃、睡衣精靈、迷你家電。商品頁會寫一套幾款、有沒有隱藏款。」',
+    '「想試手氣的話，上面選單的「一番賞」也很好玩喔！」',
+  ] },
+]
+
 export const PROPS: Prop[] = [
+  ...GUIDES,
   // ---------- 彩蛋（可調查）
   P('vending', 'vending', 36, 16, 2, 2, true, { egg: 'egg_vending', say: ['投了一枚硬幣……喀啦！', '掉出一瓶「像素汽水」。喝起來是 8-bit 的味道！'] }),
   P('sign', 'sign', 24, 15, 3, 2, true, { egg: 'egg_sign', say: ['霓虹招牌閃了三下……', '上面寫著：「今晚，所有玩具都醒著。」'] }),

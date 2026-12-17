@@ -11,11 +11,14 @@ type Manifest = {
   /** 腳底在影格裡的高度比例（0＝頂、1＝底）、身體中心的水平比例 */
   foot: number; cx: number
   eyes: { idle: [number, number][]; roar: [number, number][] }
+  /** 開場的巨尾特寫：lead[i] = 第 i% 高度那一列最右邊（最前緣）的位置比例 */
+  tail?: { w: number; h: number; lead: number[] }
 }
 const BASE = '/kaiju/'
 let M: Manifest | null = null
 let idle: HTMLImageElement[] = []
 let roar: HTMLImageElement[] = []
+let tail: HTMLImageElement | null = null
 let started = false
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -33,13 +36,18 @@ export function loadKaijuSprite() {
   fetch(BASE + 'manifest.json')
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error('manifest'))))
     .then(async (m: Manifest) => {
+      M = m
+      // 開場最先用到的是巨尾，先載它；主視覺的影格接著載
+      if (m.tail) tail = await img(`${BASE}tail.webp`).catch(() => null)
       const a = await Promise.all(Array.from({ length: m.idle }, (_, i) => img(`${BASE}idle_${pad(i)}.webp`)))
-      M = m; idle = a
+      idle = a
       roar = await Promise.all(Array.from({ length: m.roar }, (_, i) => img(`${BASE}roar_${pad(i)}.webp`)))
     })
     .catch(() => { /* 載不到就繼續用即時運算的版本 */ })
 }
 export const kaijuSpriteReady = () => !!M && idle.length > 0
+/** 巨尾特寫圖（還沒載好時回傳 null） */
+export const kaijuTail = () => (M?.tail && tail ? { img: tail, ...M.tail } : null)
 
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f
 export type SpriteHit = { ex: number; ey: number; s: number }

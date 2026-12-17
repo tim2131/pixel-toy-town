@@ -322,7 +322,8 @@ export function renderStatic(mode: Mode = 'night') {
   // 由上往下畫：越靠下面的物件越晚畫（3/4 俯視的前後關係）
   const items: { y: number; draw: () => void }[] = []
   for (const b of BUILDINGS) items.push({ y: b.y + b.h, draw: () => HALLS[b.id](g, b) })
-  for (const p of PROPS) items.push({ y: p.y + p.h, draw: () => (BIG[p.kind] ? BIG[p.kind]!(g, p) : prop(g, p, mode)) })
+  // 館員會動（驚嘆號上下跳），不畫在靜態圖層，由 drawGuides 每格畫
+  for (const p of PROPS) if (p.kind !== 'guide') items.push({ y: p.y + p.h, draw: () => (BIG[p.kind] ? BIG[p.kind]!(g, p) : prop(g, p, mode)) })
   items.sort((a, b) => a.y - b.y).forEach((i) => i.draw())
   r(g, CAT.x * T + 1, CAT.y * T + 14, 14, 2, OUT)
   // 怪獸區整區改成舊照片的褐色調

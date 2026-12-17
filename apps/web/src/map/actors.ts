@@ -1,6 +1,6 @@
 // 地圖上會自己動的角色：大道上的車（遇到人偶會停）、人行道上散步的路人、廣場的鴿子
 import { OUT, r, type Ctx } from './paint'
-import { T, W, H } from './town'
+import { GUIDES, T, W, H } from './town'
 
 interface Car { lane: 'e' | 'w' | 's' | 'n'; pos: number; speed: number; color: string; wait: number }
 interface Npc { x0: number; y0: number; x1: number; y1: number; p: number; dir: 1 | -1; speed: number; hair: string; shirt: string }
@@ -23,19 +23,54 @@ export function makeActors() {
 }
 export type Actors = ReturnType<typeof makeActors>
 
-/** 推進一格；人偶站在車前方時車子會停下來等 */
+/** 車身的範圍（地圖像素）：橫向車道寬 26 高 14，縱向相反 */
+function carBox(lane: Car['lane'], pos: number) {
+  return lane === 'e' || lane === 'w'
+    ? { x0: pos - 30, x1: pos - 4, y0: LANES[lane] - 7, y1: LANES[lane] + 7 }
+    : { x0: LANES[lane] - 7, x1: LANES[lane] + 7, y0: pos - 30, y1: pos - 4 }
+}
+type Box = ReturnType<typeof carBox>
+const hit = (a: Box, b: Box) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
+/** 大道十字路口（兩條橫向車道 × 兩條縱向車道交會的方塊） */
+const CROSS: Box = { x0: LANES.s - 10, x1: LANES.n + 10, y0: LANES.w - 10, y1: LANES.e + 10 }
+const horizontal = (l: Car['lane']) => l === 'e' || l === 'w'
+
+/**
+ * 推進一格。車子跟真的一樣守規矩，但永遠不會擋住使用者：
+ * - 人偶在車頭前方或站在車身範圍內：車子停下來等（人偶可以自由穿越馬路）
+ * - 同車道前面有車：保持車距跟在後面，不會互相穿過去
+ * - 十字路口：路口裡有橫向來車時，縱向的車在路口前停等（反之亦然），先進路口的先走
+ */
 export function updateActors(a: Actors, dt: number, player: { x: number; y: number }) {
+  const px = player.x * T + 8, py = player.y * T + 8
+  const me: Box = { x0: px - 7, x1: px + 7, y0: py - 7, y1: py + 7 }
   for (const c of a.cars) {
-    const len = c.lane === 'e' || c.lane === 'w' ? W * T : H * T
+    const horiz = horizontal(c.lane)
+    const len = (horiz ? W * T : H * T) + 60
     const dirSign = c.lane === 'e' || c.lane === 's' ? 1 : -1
+    const step = dirSign * c.speed * dt
+    const nextPos = (c.pos + step + len) % len
+    // 人偶：車頭前方 26px 以內，或是車身（含下一步）碰到人偶
     const ahead = c.pos + dirSign * 26
-    const px = player.x * T + 8, py = player.y * T + 8
-    const blocked = c.lane === 'e' || c.lane === 'w'
-      ? Math.abs(py - LANES[c.lane]) < 14 && (dirSign > 0 ? px > c.pos && px < ahead + 16 : px < c.pos && px > ahead - 16)
-      : Math.abs(px - LANES[c.lane]) < 14 && (dirSign > 0 ? py > c.pos && py < ahead + 16 : py < c.pos && py > ahead - 16)
-    if (blocked) { c.wait += dt; continue }
+    const front = horiz
+      ? Math.abs(py - LANES[c.lane]) < 14 && (dirSign > 0 ? px > c.pos - 4 && px < ahead + 16 : px < c.pos - 26 && px > ahead - 46)
+      : Math.abs(px - LANES[c.lane]) < 14 && (dirSign > 0 ? py > c.pos - 4 && py < ahead + 16 : py < c.pos - 26 && py > ahead - 46)
+    const nextBox = carBox(c.lane, nextPos)
+    let stop = front || hit(nextBox, me)
+    // 同車道前車：保持至少 8px 車距
+    if (!stop) for (const o of a.cars) {
+      if (o === c || o.lane !== c.lane) continue
+      const d = dirSign > 0 ? (o.pos - c.pos + len) % len : (c.pos - o.pos + len) % len
+      if (d > 0 && d < 34) { stop = true; break }
+    }
+    // 十字路口：自己還沒進路口、下一步會進去，而路口裡有另一個方向的車 → 停等
+    if (!stop && !hit(carBox(c.lane, c.pos), CROSS) && hit(nextBox, CROSS)) {
+      for (const o of a.cars) if (horizontal(o.lane) !== horiz && hit(carBox(o.lane, o.pos), CROSS)) { stop = true; break }
+    }
+    // （路口讓車只在「還沒進路口」時判斷，已經在路口裡的車會先開出去，不會兩邊互等卡死）
+    if (stop) { c.wait += dt; continue }
     c.wait = 0
-    c.pos = (c.pos + dirSign * c.speed * dt + len + 60) % (len + 60)
+    c.pos = nextPos
   }
   for (const n of a.npcs) {
     n.p += n.dir * n.speed * dt
@@ -82,5 +117,35 @@ export function drawActors(g: Ctx, a: Actors, t: number, night: boolean) {
     const hop = Math.floor(t / 700 + i) % 5 === 0 ? 1 : 0
     const x = 36 * T + 20 + i * 7, y = 19 * T + 4 - hop
     r(g, x, y, 4, 3, OUT); r(g, x + 1, y + 1, 2, 1, '#9aa3b8'); r(g, x + 3, y, 1, 1, '#f97316')
+  }
+}
+
+/** 館員的服裝（依館別）：帽子、衣服、褲子、配件 */
+const LOOK = {
+  kaiju: { hat: '#4a5236', hatTop: '#5f6a44', shirt: '#8a7a52', pants: '#4a4232', acc: '#d1352b' },   // 防空隊員：鋼盔、卡其制服、紅臂章
+  mecha: { hat: '#f5c84a', hatTop: '#ffe08a', shirt: '#f97316', pants: '#c2560f', acc: '#9aa3b8' },   // 整備員：安全帽、橘色連身服、扳手
+  space: { hat: '#e9ecef', hatTop: '#4ff0e0', shirt: '#f4f1e8', pants: '#c9ced6', acc: '#3b82f6' },   // 地勤：白色帽子與制服、藍色胸章
+  gacha: { hat: '#ff4fa3', hatTop: '#ffb3e8', shirt: '#fff2f8', pants: '#ff8cc6', acc: '#ffd23f' },   // 糖果店員：粉紅髮帶與圍裙
+} as const
+
+/** 各館門口的館員，頭上的驚嘆號對話框會上下跳；靠近時面向人偶 */
+export function drawGuides(g: Ctx, t: number, player: { x: number; y: number }) {
+  for (const p of GUIDES) {
+    const L = LOOK[p.hall], x = p.x * T + 2, y = p.y * T + 1
+    const faceLeft = player.x < p.x
+    // 影子
+    r(g, x + 1, y + 13, 10, 2, 'rgba(0,0,0,.3)')
+    // 頭與帽子
+    r(g, x + 2, y + 1, 8, 7, OUT); r(g, x + 3, y + 2, 6, 5, '#f2c9a0')
+    r(g, x + 2, y, 8, 3, OUT); r(g, x + 3, y + 1, 6, 2, L.hat); r(g, x + 4, y + 1, 4, 1, L.hatTop)
+    r(g, faceLeft ? x + 4 : x + 7, y + 4, 1, 1, OUT)
+    // 身體、配件、腿
+    r(g, x + 1, y + 7, 10, 5, OUT); r(g, x + 2, y + 8, 8, 3, L.shirt); r(g, faceLeft ? x + 7 : x + 3, y + 8, 2, 2, L.acc)
+    r(g, x + 3, y + 11, 6, 2, OUT); r(g, x + 4, y + 11, 4, 1, L.pants)
+    // 驚嘆號對話框（上下跳）
+    const bob = Math.round(Math.sin(t / 260 + p.x) * 1.5)
+    const bx = x + 3, by = y - 12 + bob
+    r(g, bx - 1, by - 1, 8, 10, OUT); r(g, bx, by, 6, 8, '#fff7c2'); r(g, bx + 2, by + 8, 2, 2, OUT)
+    r(g, bx + 2, by + 1, 2, 4, '#e0a420'); r(g, bx + 2, by + 6, 2, 1, '#e0a420')
   }
 }
