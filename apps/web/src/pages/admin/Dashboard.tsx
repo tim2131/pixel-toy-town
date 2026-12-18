@@ -71,15 +71,15 @@ export default function Dashboard() {
         <section className="a-card"><h2>各館營收占比 <small>近 30 天</small></h2>
           <ul className="a-halls">{d.halls.map((h) => <li key={h.hall}><span>{HALL_INFO[h.hall].name}</span><i><em style={{ width: `${(h.revenue / hallSum) * 100}%`, background: HALL_C[h.hall] }} /></i><b>{money(h.revenue)}</b></li>)}</ul>
           <h2 className="mt">熱賣前五名</h2>
-          <ol className="a-top5">{d.top.map((t) => <li key={t.name}>{t.productId ? <Link to={`/admin/products/${t.productId}`}>{t.name}</Link> : t.name}<span>{n(t.qty)} 件・{money(t.revenue)}</span></li>)}</ol>
+          <ol className="a-top5">{d.top.map((t, i) => <li key={t.name}><i className="rk" aria-hidden>{i + 1}</i>{t.productId ? <Link to={`/admin/products/${t.productId}`}>{t.name}</Link> : t.name}<span>{n(t.qty)} 件・{money(t.revenue)}</span></li>)}</ol>
         </section>
       </div>
       <div className="a-grid3">
         <section className="a-card"><h2>一番賞進度</h2>
-          <ul className="a-kuji">{d.kuji.map((b) => <li key={b.id}><Link to={`/admin/kuji/${b.id}`}>{b.name}</Link><span className="kc-meter"><span style={{ width: `${(1 - b.left / Math.max(1, b.total)) * 100}%` }} /><b>已抽 {b.total - b.left}/{b.total}</b></span></li>)}</ul>
+          <ul className="a-kuji-prog">{d.kuji.map((b) => <li key={b.id}><Link to={`/admin/kuji/${b.id}`}>{b.name}</Link><span className="kc-meter"><span style={{ width: `${(1 - b.left / Math.max(1, b.total)) * 100}%` }} /><b>已抽 {b.total - b.left}/{b.total}</b></span></li>)}</ul>
         </section>
         <section className="a-card"><h2>庫存偏低</h2>
-          {d.lowStock.length ? <ul className="a-low">{d.lowStock.map((p) => <li key={p.id}><ProductArt art={p.art} image={p.image} alt="" size="sm" /><Link to={`/admin/products/${p.id}`}>{p.name}</Link><b className={p.stock ? 'low' : 'out'}>{p.stock ? `剩 ${p.stock}` : '售完'}</b></li>)}</ul> : <p className="muted">庫存都很充足。</p>}
+          {d.lowStock.length ? <ul className="a-low">{d.lowStock.map((p) => <li key={p.id}><span className="a-thumb"><ProductArt art={p.art} image={p.image} alt="" size="sm" /></span><Link to={`/admin/products/${p.id}`}>{p.name}</Link><b className={p.stock ? 'low' : 'out'}>{p.stock ? `剩 ${p.stock}` : '售完'}</b></li>)}</ul> : <p className="muted">庫存都很充足。</p>}
         </section>
         <section className="a-card"><h2>最新訂單</h2>
           <ul className="a-recent">{d.recent.map((o) => <li key={o.no}><Link to={`/admin/orders/${o.no}`}>{o.no}</Link><span>{o.name}・{ago(o.createdAt)}</span><StatusTag s={o.status} kuji={o.kind === 'kuji'} /><b>{money(o.total)}</b></li>)}</ul>
