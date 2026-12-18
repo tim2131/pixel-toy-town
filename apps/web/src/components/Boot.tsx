@@ -1,12 +1,11 @@
 // 開場 LOADING：街機標題畫面（分數列、立體像素字、主角原地跑、NOW LOADING 進度條、CRT 掃描線）
-// 進度是真的：連線資料 → 字體 → 首頁畫面；每次打開網站（含重新整理）都會出現，站內換頁不會；任意鍵或點一下可以略過
-import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+// 畫面本身是 index.html 裡的靜態外殼（#preboot）：HTML 一到就畫，不用等 JS，主角與進度條在畫面正中間。
+// 這個元件在 JS 載完後接手：從外殼目前的進度繼續往上（真的進度：連線資料、字體、首頁畫面），
+// 處理點一下／任意鍵略過，結束時淡出。每次打開網站（含重新整理）都會出現，站內換頁不會。
+import { useEffect } from 'react'
 import { reducedMotion } from '../lib/prefs'
 import { sfx } from '../lib/sound'
-import { picoGrid, playerGrid, spriteCanvas } from '../pixel/sprites'
 import { whenSession } from '../lib/session'
-import { LogoMark } from './Brand'
 
 // 自動化測試會設定這個旗標跳過開場；一般訪客不會寫入，所以每次打開網站都會看到
 const KEY = 'ptt:booted'
@@ -19,121 +18,84 @@ export const takePendingDir = () => { const d = pendingDir; pendingDir = ''; ret
 /** 開場 LOADING 結束時完成（沒有顯示 LOADING 就馬上完成）；主題館的開場動畫要等它，不然會在 LOADING 後面偷偷播掉 */
 export const whenBooted = new Promise<void>((ok) => { bootDone = ok; if (!shouldBoot()) ok() })
 
-/** 立體像素字：小畫布寫字 → 往右下疊深色做厚度 → 填上橫條漸層與掃描線 → 放大不模糊 */
-function drawLogo(c: HTMLCanvasElement) {
-  const W = 232, H = 64
-  c.width = W; c.height = H
-  const g = c.getContext('2d')!
-  g.imageSmoothingEnabled = false
-  const text = (y: number, size: number, s: string) => { g.font = `${size}px "Press Start 2P"`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(s, W / 2, y) }
-  const lines: [number, number, string][] = [[4, 24, '8 BIT'], [32, 22, 'TOYS']]
-  // 厚度：往右下疊 6 層
-  for (let d = 6; d >= 1; d--) { g.fillStyle = d > 3 ? '#2b1260' : '#4a1f8f'; for (const [y, sz, s] of lines) { g.save(); g.translate(d, d); text(y, sz, s); g.restore() } }
-  // 正面：先鋪滿漸層橫條與掃描線，再用文字當遮罩（destination-in）只留下字的部分
-  const face = document.createElement('canvas'); face.width = W; face.height = H
-  const f = face.getContext('2d')!
-  const bands = ['#ffe3f6', '#ffb3e8', '#f78ad8', '#e070de', '#bb62f2', '#9d5cf6', '#8346ec', '#c99cff']
-  const band = (y0: number, h: number) => { for (let y = 0; y < h; y += 2) { f.fillStyle = bands[Math.floor((y / h) * bands.length)]; f.fillRect(0, y0 + y, W, 2) } }
-  band(4, 26); band(32, 24)
-  f.fillStyle = 'rgba(255,255,255,.3)'; for (let y = 1; y < H; y += 4) f.fillRect(0, y, W, 1)
-  // 兩行字要先畫在同一張遮罩上，再一次套用（分兩次 destination-in 會互相清掉）
-  const mask = document.createElement('canvas'); mask.width = W; mask.height = H
-  const m = mask.getContext('2d')!
-  m.fillStyle = '#fff'; m.textAlign = 'center'; m.textBaseline = 'top'
-  m.font = '24px "Press Start 2P"'; m.fillText('8 BIT', W / 2, 4); m.font = '22px "Press Start 2P"'; m.fillText('TOYS', W / 2, 32)
-  f.globalCompositeOperation = 'destination-in'
-  f.drawImage(mask, 0, 0)
-  g.drawImage(face, 0, 0)
-}
+const pad = (n: number) => String(Math.max(0, Math.floor(n))).padStart(6, '0')
 
 export function Boot({ onDone }: { onDone: () => void }) {
-  const logo = useRef<HTMLCanvasElement>(null)
-  const [target, setTarget] = useState(8)
-  const [shown, setShown] = useState(0)
-  const [high, setHigh] = useState(0)
-  const [frame, setFrame] = useState(0)
-  const [leaving, setLeaving] = useState(false)
-  const finished = useRef(false)
-  const still = reducedMotion()
-
-  const finish = () => {
-    if (finished.current) return
-    finished.current = true
-    bootDone()
-    setLeaving(true)
-    window.setTimeout(onDone, still ? 0 : 300)
-  }
-
-  // 真實進度：連線（45%）→ 字體（25%）→ 首頁畫面（30%）
   useEffect(() => {
-    let alive = true
-    const t0 = performance.now()
-    void (async () => {
-      const s = await whenSession().catch(() => null)
-      if (!alive) return
-      setHigh(s?.visits ?? 0); setTarget(45)
-      await Promise.race([Promise.all([document.fonts.load('24px "Press Start 2P"'), document.fonts.load('24px "Fusion Pixel TC"', '8 Bit 玩具')]), new Promise((r) => setTimeout(r, 1500))])
-      if (!alive) return
-      if (logo.current) drawLogo(logo.current)
-      setTarget(70)
-      await Promise.race([import('../pages/Home'), new Promise((r) => setTimeout(r, 2000))])
-      if (!alive) return
-      setTarget(100)
-      // 最少停留一下讓人看到畫面（減少動態時不停留）；進度到 100% 後只多停 0.2 秒
-      const min = still ? 0 : 900
-      window.setTimeout(() => { if (alive) finish() }, Math.max(0, min - (performance.now() - t0)) + (still ? 0 : 200))
-    })()
-    // 上限 2.5 秒：伺服器冷啟動或網路慢時也不讓人乾等，資料在背景繼續載入
-    const cap = window.setTimeout(() => { if (alive) finish() }, 2500)
-    return () => { alive = false; window.clearTimeout(cap) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    const html = document.documentElement
+    const el = document.getElementById('preboot')
+    if (!el) { bootDone(); onDone(); return }
+    html.setAttribute('data-boot', '')   // mode.js 舊版快取沒標記時，這裡補上
+    const still = reducedMotion()
+    el.classList.toggle('still', still)
+    const fill = el.querySelector<HTMLElement>('#boot-fill')
+    const word = el.querySelector<HTMLElement>('#boot-word')
+    const hi = el.querySelector<HTMLElement>('#boot-hi')
+    let alive = true, finished = false, raf = 0, timer = 0
 
-  // 進度條平滑追上目標；主角跑步動畫
-  useEffect(() => {
-    let raf = 0, last = 0
-    const loop = (now: number) => {
-      raf = requestAnimationFrame(loop)
-      setShown((v) => (v < target ? Math.min(target, v + Math.max(1.5, (target - v) * 0.2)) : v))
-      if (now - last > 140) { last = now; setFrame((n) => n + 1) }
+    // 接手外殼的進度：量目前寬度，停掉 CSS 動畫，從這裡繼續
+    let shown = 0
+    if (fill?.parentElement) {
+      const bar = fill.parentElement, cs = getComputedStyle(bar)
+      const inner = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      if (inner > 0) shown = Math.min(100, (fill.getBoundingClientRect().width / inner) * 100)
+      fill.style.animation = 'none'; fill.style.width = `${shown}%`
     }
-    raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
-  }, [target])
+    let target = Math.max(shown, 12)
+    let doneAt = 0
 
-  useEffect(() => {
-    // 任意鍵略過；如果按的是方向鍵，記下來，地圖一出現人偶就照著走一步（第一下不會白按）
-    const skip = (e: KeyboardEvent) => { if (DIRS[e.key]) pendingDir = DIRS[e.key]; else sfx('select'); finish() }
-    window.addEventListener('keydown', skip)
-    return () => window.removeEventListener('keydown', skip)
+    const finish = () => {
+      if (finished) return
+      finished = true
+      bootDone()
+      el.classList.add('leaving')
+      timer = window.setTimeout(() => { html.removeAttribute('data-boot'); el.remove(); onDone() }, still ? 0 : 300)
+    }
+
+    // 進度條平滑追上目標；到 100% 換成 PRESS START，多停 0.2 秒再淡出
+    let last = performance.now()
+    const tick = (now: number) => {
+      if (!alive) return
+      const dt = Math.min(100, now - last); last = now
+      if (shown < target) shown = still ? target : Math.min(target, shown + Math.max((target - shown) * (1 - Math.exp(-dt / 110)), dt * 0.04))
+      // 等下一件事完成時不要整個停住：慢慢往前爬（每秒 5%），最多超前 18%、不到 95%
+      else if (!still && target < 100) shown = Math.min(shown + dt * 0.005, Math.min(target + 18, 95))
+      if (fill) fill.style.width = `${shown}%`
+      if (shown >= 100 && !doneAt) {
+        doneAt = now
+        el.classList.add('done'); if (word) word.textContent = 'PRESS START'
+        el.setAttribute('aria-label', '8 Bit 玩具載入完成')
+      }
+      // 最少讓人看到畫面約 1.2 秒（從打開網址算起；減少動態時不停留）
+      if (doneAt && now - doneAt >= (still ? 0 : 200) && now >= (still ? 0 : 1200)) { finish(); return }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+
+    // 真實進度：連線資料、首頁要用的像素字、首頁畫面三件事同時進行，每完成一件往前一段
+    let parts = 0
+    const step = () => { if (alive) { parts++; target = Math.max(target, shown, parts >= 3 ? 100 : 12 + parts * 29) } }
+    const within = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise((r) => setTimeout(r, ms))])
+    void within(whenSession().then((s) => { if (alive && hi) hi.textContent = pad(s?.visits ?? 0) }), 2500).catch(() => {}).finally(step)
+    void within(document.fonts.load('24px "Fusion Pixel TC"', '8 Bit 玩具'), 1500).catch(() => {}).finally(step)
+    void within(import('../pages/Home'), 2500).catch(() => {}).finally(step)
+    // 上限：打開網址後約 3 秒（至少再給 0.8 秒）就收尾——進度條快速跑滿再淡出，伺服器冷啟動或網路慢時不讓人乾等，資料在背景繼續載入
+    const cap = window.setTimeout(() => { if (alive) target = 100 }, Math.max(800, 3000 - performance.now()))
+
+    // 點一下或任意鍵略過；如果按的是方向鍵，記下來，地圖一出現人偶就照著走一步（第一下不會白按）
+    const onKey = (e: KeyboardEvent) => { if (DIRS[e.key]) pendingDir = DIRS[e.key]; else sfx('select'); finish() }
+    const onClick = () => finish()
+    window.addEventListener('keydown', onKey)
+    el.addEventListener('click', onClick)
+    return () => {
+      alive = false
+      cancelAnimationFrame(raf); window.clearTimeout(cap)
+      window.removeEventListener('keydown', onKey)
+      el.removeEventListener('click', onClick)
+      // 開發模式 StrictMode 會先卸載再掛一次：還沒結束就不要動外殼；已經在淡出就讓它收完
+      if (finished) { window.clearTimeout(timer); html.removeAttribute('data-boot'); el.remove(); onDone() }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  const run = spriteCanvas(`boot-pl-${frame % 2}`, () => playerGrid('right', frame % 2), 5).toDataURL()
-  const pico = spriteCanvas(`boot-pico-${frame % 2}`, () => picoGrid(frame % 2), 4).toDataURL()
-  const pad = (n: number) => String(n).padStart(6, '0')
-  const pct = Math.round(shown)
-
-  return createPortal(
-    <div className={`boot${leaving ? ' leaving' : ''}`} onClick={finish} role="status" aria-live="polite" aria-label={`8 Bit 玩具載入中 ${pct}%`}>
-      <div className="boot-score" aria-hidden>
-        <span><b>1P</b>{pad(0)}</span>
-        <span className="hi"><b>HIGH SCORE</b>{pad(high)}</span>
-        <span><b>2P</b>{pad(0)}</span>
-      </div>
-      <div className="boot-center">
-        <canvas ref={logo} className="boot-logo" aria-hidden />
-        <p className="boot-sub">8 Bit 玩 具</p>
-        <div className="boot-hero" aria-hidden>
-          <img src={run} alt="" className="boot-run" style={{ transform: `translateY(${frame % 2 ? -3 : 0}px)` }} />
-          <img src={pico} alt="" className="boot-pico" style={{ transform: `translateY(${Math.sin(frame / 2) * 4}px)` }} />
-        </div>
-        <p className="boot-text">{pct >= 100 ? 'PRESS START' : 'NOW LOADING'}<span className="boot-dots">{pct >= 100 ? '' : '.'.repeat((frame % 3) + 1)}</span></p>
-        <div className="boot-bar" aria-hidden><i style={{ width: `${shown}%` }} /></div>
-      </div>
-      <p className="boot-foot" aria-hidden><LogoMark size={22} />© 2026 8 BIT TOYS</p>
-      <span className="boot-skip" aria-hidden>點一下或按任意鍵略過</span>
-    </div>,
-    document.body,
-  )
+  return null
 }

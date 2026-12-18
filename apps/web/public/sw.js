@@ -1,5 +1,5 @@
 // 輕量 PWA：靜態資源「先快取後更新」、頁面「網路優先、離線時給離線頁」；API 一律走網路（不快取個人資料與交易）
-const V = 'ptt-v1'
+const V = 'ptt-v2'
 const SHELL = ['/', '/offline.html', '/favicon.svg', '/icon-192.png', '/mode.js']
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())) })
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())) })

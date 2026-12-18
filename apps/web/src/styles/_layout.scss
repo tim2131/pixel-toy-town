@@ -98,30 +98,58 @@ main { flex: 1; outline: none; }
   h2 { margin: 0; } p { margin: 0; color: var(--muted); width: 100%; } .sec-more { font-family: var(--f-dot); color: var(--hi); }
 }
 
-/* ------------------------------------------------------------ 開場 LOADING（街機標題畫面，固定深色） */
-.boot { position: fixed; inset: 0; z-index: 300; display: grid; grid-template-rows: auto 1fr auto; padding: max(18px, env(safe-area-inset-top)) max(16px, 4vw) max(18px, env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 50% 45%, #1a1030 0%, #0a0612 70%); color: #f4eeff; font-family: 'Press Start 2P', monospace; cursor: pointer; overflow: hidden;
+/* ------------------------------------------------------------ 開場 LOADING（街機標題畫面，固定深色）
+   index.html 裡的靜態外殼（#preboot）用這組樣式：上下兩格等高 → 中間那格（主角＋進度條）剛好在畫面正中間；
+   標誌放在上半部、貼著中間那格；分數列與頁尾疊在最上、最下，不影響置中 */
+.boot { position: fixed; inset: 0; z-index: 300; grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); justify-items: center; padding: 0 max(16px, 4vw);
+  background: radial-gradient(ellipse at 50% 50%, #1a1030 0%, #0a0612 70%); color: #f4eeff; font-family: 'PS2P Boot', 'Press Start 2P', monospace; cursor: pointer; overflow: hidden;
+  user-select: none; -webkit-tap-highlight-color: transparent;
   transition: opacity .3s steps(5), transform .3s steps(5);
   &::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .28) 0 1px, transparent 1px 3px); z-index: 2; }
   &::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, .55)); animation: crt-flick 4s steps(1) infinite; z-index: 2; }
   &.leaving { opacity: 0; transform: scale(1.04); }
+  p { margin: 0; }
 }
 @keyframes crt-flick { 0%, 96%, 100% { opacity: 1; } 97% { opacity: .82; } }
-.boot-score { display: flex; justify-content: space-between; gap: 10px; font-size: clamp(9px, 1.3vw, 14px); line-height: 1.7;
-  span { display: grid; text-align: center; } b { font-weight: 400; } .hi b { color: #c4a6ff; } span:first-child { text-align: left; } span:last-child { text-align: right; }
+.boot-score { position: absolute; top: max(18px, env(safe-area-inset-top)); left: max(16px, 4vw); right: max(16px, 4vw); display: flex; justify-content: space-between; gap: 10px; font-size: clamp(9px, 1.3vw, 14px); line-height: 1.7;
+  > span { display: grid; text-align: center; } b { font-weight: 400; } .hi b { color: #c4a6ff; } > span:first-child { text-align: left; } > span:last-child { text-align: right; }
 }
-.boot-center { display: grid; place-content: center; justify-items: center; gap: clamp(10px, 2vh, 18px); }
-.boot-logo { width: min(86vw, 720px); height: auto; image-rendering: pixelated; filter: drop-shadow(0 0 10px rgba(168, 85, 247, .3)); animation: logo-in .7s steps(7) both; }
-@keyframes logo-in { from { transform: translateY(-30px); opacity: 0; } }
-.boot-sub { margin: 0; font-family: 'Fusion Pixel TC', 'DotGothic16', sans-serif; font-size: clamp(14px, 2.2vw, 20px); letter-spacing: .3em; color: #ffd1f0; }
-.boot-hero { display: flex; align-items: flex-end; gap: 10px; height: 96px; img { image-rendering: pixelated; } }
-.boot-run { width: 60px; height: 80px; }
-.boot-pico { width: 48px; height: 48px; margin-bottom: 30px; }
-.boot-text { margin: 0; font-size: clamp(12px, 2vw, 20px); letter-spacing: .08em; min-width: 14ch; text-align: center; }
-.boot-dots { display: inline-block; width: 3ch; text-align: left; }
+.boot-top { align-self: end; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 2vh, 18px);
+  padding: calc(max(18px, env(safe-area-inset-top)) + 48px) 0 clamp(14px, 3vh, 28px); }
+// 標誌寬度：不超過螢幕寬、720px，也不超過上半部放得下的高度（矮螢幕自動縮小）
+.boot-logo { display: block; width: min(86vw, 720px, max(150px, calc((50vh - 250px) * 3.6))); width: min(86vw, 720px, max(150px, calc((50dvh - 250px) * 3.6))); height: auto;
+  image-rendering: pixelated; filter: drop-shadow(0 0 10px rgba(168, 85, 247, .3)); animation: logo-in .7s steps(7) both; }
+@keyframes logo-in { from { transform: translateY(-12px); opacity: 0; } }
+.boot-sub { display: block; width: 172px; height: 28px; image-rendering: pixelated; }
+.boot-mid { display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 2vh, 18px); }
+.boot-hero { display: flex; align-items: flex-end; gap: 10px; height: 96px; }
+// 主角原地跑：兩格精靈圖輪流（每格 0.14 秒），抬腳那格往上 3px；皮可上下漂浮
+.boot-run { display: block; width: 60px; height: 80px; background: url('../assets/boot/run.png') 0 0 / 120px 80px no-repeat; image-rendering: pixelated;
+  animation: boot-run .28s steps(2) infinite, boot-bob .28s steps(2) infinite; }
+.boot-pico { display: block; width: 48px; height: 48px; margin-bottom: 30px; background: url('../assets/boot/pico.png') 0 0 / 96px 48px no-repeat; image-rendering: pixelated;
+  animation: boot-pico .28s steps(2) infinite, boot-float .88s ease-in-out infinite alternate; }
+@keyframes boot-run { to { background-position: -120px 0; } }
+@keyframes boot-pico { to { background-position: -96px 0; } }
+@keyframes boot-bob { to { transform: translateY(-6px); } }
+@keyframes boot-float { from { transform: translateY(-4px); } to { transform: translateY(4px); } }
+.boot-text { font-size: clamp(12px, 2vw, 20px); letter-spacing: .08em; min-width: 14ch; text-align: center; white-space: nowrap; }
+.boot-dots { display: inline-block; width: 3ch; text-align: left;
+  &::after { content: '...'; display: inline-block; overflow: hidden; vertical-align: bottom; animation: boot-dots 1.26s steps(3, jump-none) infinite; } }
+@keyframes boot-dots { from { width: 1ch; } to { width: 3ch; } }
+.boot.done .boot-dots { visibility: hidden; }
 .boot-bar { width: min(70vw, 340px); height: 22px; padding: 3px; border: 3px solid #f4eeff; border-radius: 12px;
-  i { display: block; height: 100%; background: #f4eeff; border-radius: 6px 2px 2px 6px; box-shadow: inset 0 -3px 0 #c4a6ff; }
+  i { display: block; width: 0; height: 100%; background: #f4eeff; border-radius: 6px 2px 2px 6px; box-shadow: inset 0 -3px 0 #c4a6ff; animation: boot-fill 1.6s cubic-bezier(.2, .7, .3, 1) .1s forwards; }
 }
-.boot-foot { margin: 0; display: flex; justify-content: center; align-items: center; gap: 10px; font-size: clamp(9px, 1.2vw, 13px); color: #f4eeff; .logo-svg { color: #8b5cf6; } }
+// JS 還沒載完前的進度（之後由 Boot 元件接手，從這裡繼續往上）
+@keyframes boot-fill { to { width: 38%; } }
+.boot-foot { position: absolute; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 10px;
+  font-size: clamp(9px, 1.2vw, 13px); color: #f4eeff; img { display: block; } }
 .boot-skip { position: absolute; right: 16px; bottom: max(14px, env(safe-area-inset-bottom)); font-family: system-ui, sans-serif; font-size: 12px; color: rgba(244, 238, 255, .5); z-index: 3; }
 @media (max-width: 520px) { .boot-skip { display: none; } }
+// 減少動態：不跑步、不漂浮、點點固定三個
+.boot.still, .boot.still * { animation: none !important; }
+.boot.still .boot-dots::after { width: 3ch; }
+@media (prefers-reduced-motion: reduce) {
+  .boot, .boot *, .boot::after { animation: none !important; }
+  .boot .boot-dots::after { width: 3ch; }
+}
