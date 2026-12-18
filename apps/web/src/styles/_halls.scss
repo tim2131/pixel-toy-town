@@ -324,13 +324,16 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
 .hall-title { font-family: var(--f-head, var(--f-dot)); font-weight: 900; font-size: clamp(34px, 5vw, 56px); line-height: 1.08; letter-spacing: .02em; margin: 0 0 12px;
   span { display: block; font-size: .42em; font-weight: 700; color: var(--muted); letter-spacing: .12em; margin-top: 8px; }
 }
-.hall-desc { font-size: 16px; color: var(--text); opacity: .92; margin-bottom: 18px; }
+// 標語：場景很花（房子、電線、霧），字底下墊一條半透明的底色，任何場景上都讀得清楚
+.hall-desc { display: inline-block; font-size: 16px; font-weight: 600; line-height: 1.6; color: var(--text); margin-bottom: 18px; padding: 5px 12px;
+  background: color-mix(in srgb, var(--bg), transparent 14%); box-shadow: 0 0 0 1px color-mix(in srgb, var(--line), transparent 45%); border-radius: 4px; }
 .hall-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .hall-hero .crumbs ol { margin-bottom: 10px; }
 
 // 怪獸館頁首：報紙標題感
 .hall-kaiju .hall-title { letter-spacing: .14em; text-shadow: 0 3px 0 #000; }
 .hall-kaiju .hall-en::before { content: '號外　'; color: var(--text); }
+.hall-kaiju .hall-desc { border-radius: 0; border-left: 4px solid var(--accent); }
 // 機甲館：HUD 框線
 .hall-mecha .hall-hero-inner > .hall-title { text-transform: uppercase; }
 .hall-mecha .hall-en::before { content: '[ '; } .hall-mecha .hall-en::after { content: ' ]'; }
@@ -345,6 +348,7 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
   .hall-scene { position: relative; height: clamp(220px, 56vw, 320px); z-index: 0; }
   .hall-hero::after { inset: auto 0 auto 0; top: calc(clamp(220px, 56vw, 320px) - 60px); height: 60px; background: linear-gradient(0deg, var(--bg), transparent) !important; }
   .hall-hero-inner { padding-top: 8px; padding-bottom: 20px; }
+  .hall-desc { background: none; box-shadow: none; padding: 0; } .hall-kaiju .hall-desc { padding-left: 10px; }
   .hall-hero .crumbs { display: none; }
   .hall-hero-actions .btn { flex: 1 1 auto; }
 }

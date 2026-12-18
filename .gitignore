@@ -11,3 +11,4 @@ tools/figma-portfolio/code*.js
 # Playwright
 apps/web/test-results/
 apps/web/playwright-report/
+*.tsbuildinfo

@@ -324,7 +324,8 @@ export function renderStatic(mode: Mode = 'night') {
   const items: { y: number; draw: () => void }[] = []
   for (const b of BUILDINGS) items.push({ y: b.y + b.h, draw: () => HALLS[b.id](g, b) })
   // 館員會動（驚嘆號上下跳），不畫在靜態圖層，由 drawGuides 每格畫
-  for (const p of PROPS) if (p.kind !== 'guide') items.push({ y: p.y + p.h, draw: () => (BIG[p.kind] ? BIG[p.kind]!(g, p) : prop(g, p, mode)) })
+  // 紅綠燈也不畫在靜態圖層：要跟車子排前後（下排的燈桿在車子前面），由 drawSignals 每格畫
+  for (const p of PROPS) if (p.kind !== 'guide' && p.kind !== 'signal') items.push({ y: p.y + p.h, draw: () => (BIG[p.kind] ? BIG[p.kind]!(g, p) : prop(g, p, mode)) })
   items.sort((a, b) => a.y - b.y).forEach((i) => i.draw())
   r(g, CAT.x * T + 1, CAT.y * T + 14, 14, 2, OUT)
   // 怪獸區整區改成舊照片的褐色調
@@ -393,6 +394,22 @@ function kaijuDamage(g: Ctx, t: number) {
   }
 }
 
+/**
+ * 紅綠燈（燈桿＋燈箱＋燈號）。每支燈管「停在它旁邊的那個方向」（靠右行駛，停止線右手邊的那支）：
+ * 左下 sig4（往東的車）、右上 sig3（往西的車）管東西向；左上 sig1（往南的車）、右下 sig2（往北的車）管南北向。
+ * 前後關係（3/4 俯視）：上排兩支在大道後面 → 先畫、車子蓋過去；下排兩支在大道前面 → 車子畫完再畫，
+ * 而且燈桿往下挪 8px，燈箱落在人行道邊緣，不會懸在車道上。
+ */
+export function drawSignals(ctx: Ctx, t: number, front: boolean) {
+  for (const id of front ? ['sig2', 'sig4'] : ['sig1', 'sig3']) {
+    const p = byId(id); const x = p.x * T, y = p.y * T + (front ? 8 : 0)
+    r(ctx, x + 6, y + 15, 4, 2, 'rgba(0,0,0,.35)')
+    r(ctx, x + 7, y - 14, 2, 30, OUT); box(ctx, x + 3, y - 22, 10, 10, '#1c1a26')
+    const st = signal(t, id === 'sig3' || id === 'sig4'), on = st === 'r' ? 0 : st === 'y' ? 1 : 2
+    ;['#ff4766', '#ffd23f', '#7cf29c'].forEach((c, k) => r(ctx, x + 5, y - 20 + k * 3, 6, 2, on === k ? c : '#2a2838'))
+  }
+}
+
 export function renderLights(ctx: Ctx, t: number, night = true) {
   const blink = (period: number, phase = 0) => Math.floor((t + phase) / period) % 2 === 0
   FIRES.forEach((f, i) => smoke(ctx, f.x, f.y, f.s, t, i, night))
@@ -406,13 +423,6 @@ export function renderLights(ctx: Ctx, t: number, night = true) {
   const sign = byId('sign'), on = Math.floor(t / 180) % 14 > 2
   text3(ctx, 'OPEN', sign.x * T + 9, sign.y * T + 2, on ? '#ff4fa3' : '#5a1f45')
   text3(ctx, 'TOYS', sign.x * T + 25, sign.y * T + 8, on ? '#4ff0e0' : '#1f4f4a')
-  // 紅綠燈：每支燈管「停在它旁邊的那個方向」（靠右行駛，停止線右手邊的那支）：
-  // 左下 sig4（往東的車）、右上 sig3（往西的車）管東西向；左上 sig1（往南的車）、右下 sig2（往北的車）管南北向
-  for (const id of ['sig1', 'sig2', 'sig3', 'sig4']) {
-    const p = byId(id); const x = p.x * T, y = p.y * T
-    const st = signal(t, id === 'sig3' || id === 'sig4'), on = st === 'r' ? 0 : st === 'y' ? 1 : 2
-    ;['#ff4766', '#ffd23f', '#7cf29c'].forEach((c, k) => r(ctx, x + 5, y - 20 + k * 3, 6, 2, on === k ? c : '#2a2838'))
-  }
   const v = byId('vending'); if (blink(700)) r(ctx, v.x * T + v.w * T - 7, v.y * T - 2, 2, 1, '#7cf29c')
   const m = BUILDINGS[1]
   if (blink(500)) { r(ctx, m.x * T + 4, m.y * T + 50, 4, 4, '#ff4766'); r(ctx, m.x * T + m.w * T - 8, m.y * T + 50, 4, 4, '#ff4766') }

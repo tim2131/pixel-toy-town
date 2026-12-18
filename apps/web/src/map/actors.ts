@@ -62,13 +62,20 @@ export function signal(t: number, horiz: boolean): 'g' | 'y' | 'r' {
 }
 /** 大道十字路口（兩條橫向車道 × 兩條縱向車道交會的方塊） */
 const CROSS: Box = { x0: LANES.s - 10, x1: LANES.n + 10, y0: LANES.w - 10, y1: LANES.e + 10 }
+/**
+ * 停止線：斑馬線外緣（橫向大道的斑馬線在第 28–29、34–35 欄；縱向大道在第 18–19、24–25 列）。
+ * 紅燈、黃燈時車頭停在斑馬線前面，不會壓在斑馬線上，也不會開到紅綠燈旁邊。
+ */
+const ZONE_H: Box = { x0: 28 * T - 2, x1: 36 * T + 2, y0: 20 * T - 2, y1: 24 * T + 2 }
+const ZONE_V: Box = { x0: 30 * T - 2, x1: 34 * T + 2, y0: 18 * T - 2, y1: 26 * T + 2 }
 const horizontal = (l: Car['lane']) => l === 'e' || l === 'w'
+const zoneOf = (l: Car['lane']) => (horizontal(l) ? ZONE_H : ZONE_V)
 
 /**
  * 推進一格。車子跟真的一樣守規矩，但永遠不會擋住使用者：
  * - 人偶在車頭前方或站在車身範圍內：車子停下來等（人偶可以自由穿越馬路）
  * - 同車道前面有車：保持車距跟在後面，不會互相穿過去
- * - 十字路口：看紅綠燈，紅燈、黃燈停在路口前，綠燈才走；已經在路口裡的車會先開出去
+ * - 十字路口：看紅綠燈，紅燈、黃燈停在斑馬線前，綠燈才走；已經過了停止線的車會先開出去
  */
 export function updateActors(a: Actors, dt: number, player: { x: number; y: number }, t = 0) {
   const px = player.x * T + 8, py = player.y * T + 8
@@ -92,11 +99,12 @@ export function updateActors(a: Actors, dt: number, player: { x: number; y: numb
       const d = dirSign > 0 ? (o.pos - c.pos + len) % len : (c.pos - o.pos + len) % len
       if (d > 0 && d < 34) { stop = true; break }
     }
-    // 十字路口：自己還沒進路口、下一步就要進去 → 看自己方向的燈：不是綠燈就停在停止線前（黃燈也停，這些車開得慢）；
-    // 綠燈時路口裡如果還有另一個方向沒開出去的車，也先等它過
-    if (!stop && !hit(carBox(c.lane, c.pos), CROSS) && hit(nextBox, CROSS)) {
+    // 十字路口：車頭還沒過停止線、下一步就要壓到斑馬線 → 看自己方向的燈：不是綠燈就停在斑馬線前（黃燈也停，這些車開得慢）；
+    // 綠燈時另一個方向還有車在路口或斑馬線上沒開出去，也先等它過
+    const Z = zoneOf(c.lane)
+    if (!stop && !hit(carBox(c.lane, c.pos), Z) && hit(nextBox, Z)) {
       if (signal(t, horiz) !== 'g') stop = true
-      else for (const o of a.cars) if (horizontal(o.lane) !== horiz && hit(carBox(o.lane, o.pos), CROSS)) { stop = true; break }
+      else for (const o of a.cars) if (horizontal(o.lane) !== horiz && (hit(carBox(o.lane, o.pos), CROSS) || hit(carBox(o.lane, o.pos), zoneOf(o.lane)))) { stop = true; break }
     }
     // 繞過裂縫的單線道：自己還沒進去、下一步會進去，而裡面有對向的車 → 在外面等
     if (!stop && !inOneLane(c) && inOneLane(c, nextPos)) {

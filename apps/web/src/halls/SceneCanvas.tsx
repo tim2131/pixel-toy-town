@@ -155,6 +155,8 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
       if (!outMs) { leave(); return }
       // 進入收尾：頁首場景恢復播放，巨獸同時開始咆哮
       outAt = now; introBusy = false; introStill = false; remember()
+      // 收尾只畫粉塵：開場掃尾的影格（一百多 MB）現在就釋放，不要跟頁首巨獸搶記憶體（吃緊時畫布會被清空、閃一下）
+      if (hall === 'kaiju') releaseKaijuTail()
       markReveal(now); cb.current.onReveal?.()
       setPhase('clearing')
     }

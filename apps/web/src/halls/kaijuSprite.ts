@@ -44,7 +44,60 @@ type TailSet = { w: number; h: number; first: number; end: number; fps: number; 
 const BASE = '/kaiju/'
 type Frame = ImageBitmap | HTMLImageElement
 let M: Manifest | null = null
-const frames: Record<KaijuAnim, Frame[]> = { hero: [], roar: [] }
+/**
+ * 主畫面／咆哮的影格：壓縮檔（每張約 20KB）全部留著，解碼後的點陣圖只留「正在播的這一段」。
+ * 全部解開來一張約 1～2MB、總共好幾百 MB，記憶體或顯示卡吃緊時瀏覽器會把畫布清空（畫面一閃一閃）；
+ * 改成邊播邊解碼：往後先解 AHEAD 張，播過的馬上釋放，同時最多只有幾十張在記憶體裡。
+ */
+type Seq = { kind: KaijuAnim; n: number; name: (i: number) => string; blobs: Promise<Blob>[]; bm: (Frame | null)[]; busy: Set<number>; w: number; h: number; scale: number; keepAll: boolean }
+const seqs: Partial<Record<KaijuAnim, Seq>> = {}
+const AHEAD = 24
+let decoding = 0
+function makeSeq(kind: KaijuAnim, name: (i: number) => string, n: number, w: number, h: number, scale: number, keepAll: boolean): Seq {
+  const blobs = Array.from({ length: n }, (_, i) => fetch(BASE + name(i)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))))
+  blobs.forEach((b) => b.catch(() => {}))
+  return { kind, n, name, blobs, bm: Array(n).fill(null), busy: new Set(), w, h, scale, keepAll }
+}
+/** 解一張 */
+async function decodeOne(q: Seq, i: number) {
+  q.busy.add(i); decoding++
+  try { q.bm[i] = await decode(q.blobs[i], BASE + q.name(i), q.w, q.h, q.scale) } catch { /* 解不開就留空，畫的時候用前一張 */ } finally { q.busy.delete(i); decoding-- }
+}
+/** 邊播邊解：同時最多 3 張在解，避免一口氣塞爆 */
+function want(q: Seq, i: number) {
+  if (q.bm[i] || q.busy.has(i) || decoding >= 3) return
+  void decodeOne(q, i)
+}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+/** 先把一整段解好（咆哮、主畫面開頭幾張）：照順序、3 張同時解 */
+async function prefetch(q: Seq, from: number, count: number) {
+  const idx = Array.from({ length: Math.min(count, q.n) }, (_, k) => (from + k) % q.n)
+  let next = 0
+  const worker = async () => {
+    while (next < idx.length) {
+      const i = idx[next++]
+      while (q.busy.has(i)) await sleep(10)
+      if (!q.bm[i]) await decodeOne(q, i)
+    }
+  }
+  await Promise.all([worker(), worker(), worker()])
+}
+/** 播到第 i 張：往後排解碼、釋放已經播過的（只留後面 AHEAD 張和前面 2 張） */
+function keepWindow(q: Seq, i: number) {
+  for (let k = 0; k < AHEAD; k++) want(q, (i + k) % q.n)
+  if (q.keepAll) return
+  for (let j = 0; j < q.n; j++) {
+    const d = (j - i + q.n) % q.n
+    if (d > AHEAD && d < q.n - 2 && q.bm[j]) { const f = q.bm[j]!; if ('close' in f) f.close(); q.bm[j] = null }
+  }
+}
+/** 第 i 張還沒解好時：用往前最近一張已經解好的（停一格，不會空白閃一下） */
+function frameAt(q: Seq, i: number): Frame | null {
+  keepWindow(q, i)
+  for (let k = 0; k < q.n; k++) { const f = q.bm[(i - k + q.n) % q.n]; if (f) return f }
+  return null
+}
+let heroOk = false, roarOk = false
 const tailT: (Frame | null)[] = []
 let tailSet: TailSet | null = null
 let started = false
@@ -114,7 +167,7 @@ export function releaseKaijuTail() {
   for (const f of tailT) if (f && 'close' in f) f.close()
   tailT.length = 0; tailSet = null
 }
-/** 第一次進到怪獸館時才開始下載（不擋首屏）：開場掃尾 → 咆哮 → 主畫面循環（都在背景執行緒解碼） */
+/** 第一次進到怪獸館時才開始下載（不擋首屏）：開場掃尾 → 咆哮（整段解好）→ 主畫面循環（先解開頭幾張，其餘邊播邊解） */
 export function loadKaijuSprite() {
   if (started || typeof Image === 'undefined') return
   started = true
@@ -122,14 +175,18 @@ export function loadKaijuSprite() {
     const m = await getManifest()
     if (!m) return
     const sc = heroScale(m)
-    frames.roar = await loadSeq((i) => `roar_${pad(i)}.webp`, m.n.roar, m.w, m.h, sc).catch(() => [])
-    frames.hero = await loadSeq((i) => `hero_${pad(i, 3)}.webp`, m.n.hero, m.w, m.h, sc).catch(() => [])
+    const roar = (seqs.roar = makeSeq('roar', (i) => `roar_${pad(i)}.webp`, m.n.roar, m.w, m.h, sc, true))
+    await prefetch(roar, 0, m.n.roar)
+    roarOk = roar.bm.every((f) => f)
+    const hero = (seqs.hero = makeSeq('hero', (i) => `hero_${pad(i, 3)}.webp`, m.n.hero, m.w, m.h, sc, false))
+    await prefetch(hero, 0, AHEAD)
+    heroOk = hero.bm.slice(0, AHEAD).some((f) => f)
   }).catch(() => {}).finally(() => { settled = true })
 }
 let settled = false
 /** 影格下載已經結束（成功或失敗）：失敗時才退回程式畫的巨獸；還在下載時什麼都不畫（不白算、也不會先閃一隻不一樣的） */
 export const kaijuSpriteSettled = () => settled
-export const kaijuSpriteReady = () => !!M && (frames.hero.length > 0 || frames.roar.length > 0)
+export const kaijuSpriteReady = () => !!M && (heroOk || roarOk)
 /** 走路速度、循環長度、噴火時段等（還沒載到 manifest 時回傳 null） */
 export const kaijuMeta = () => M
 /** 開場掃尾的影格（還沒載好時回傳 null）；tail[i] 在 first 之前是 null（尾巴還在畫面外） */
@@ -146,10 +203,11 @@ export function drawKaijuSprite(ctx: Ctx, cx: number, top: number, foot: number,
   if (!M) return null
   let kind: KaijuAnim = anim
   let i: number
-  if (kind === 'hero' && !frames.hero.length) { kind = 'roar'; i = M.n.roar - 1 }
-  else if (kind === 'hero') { const n = frames.hero.length; i = ((Math.floor((ms / 1000) * M.fps.hero) % n) + n) % n }
+  if (kind === 'hero' && !heroOk) { kind = 'roar'; i = M.n.roar - 1 }
+  else if (kind === 'hero') { const n = M.n.hero; i = ((Math.floor((ms / 1000) * M.fps.hero) % n) + n) % n }
   else { const n = M.n.roar; i = Math.min(n - 1, Math.max(0, Math.floor((ms / 1000) * M.fps.roar))) }
-  const im = frames[kind][i]
+  const q = seqs[kind]
+  const im = q ? frameAt(q, i) : null
   if (!im) return null
   const dh = (foot - top) / M.foot, dw = dh * (M.w / M.h)
   const x = cx - M.cx * dw, y = top

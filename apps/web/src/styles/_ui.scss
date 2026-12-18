@@ -87,7 +87,10 @@
   .tags { position: absolute; left: 8px; top: 8px; right: 8px; }
 }
 .p-art { image-rendering: pixelated; object-fit: contain; }
-.p-art-photo { image-rendering: auto; object-fit: cover; width: 100% !important; height: 100% !important; }
+.p-art-photo { image-rendering: auto; object-fit: cover; }
+.p-card-art .p-art-photo { width: 100%; height: 100%; }
+// 小縮圖：照片沒有內建尺寸，預設跟像素圖一樣是小方塊（各處容器可以再覆寫大小）
+.p-art-photo.sm { width: 44px; height: 44px; flex: none; }
 .p-card-body { padding: 10px 12px 4px; display: grid; gap: 4px; }
 .p-card-series { color: var(--muted); font-size: 12px; }
 .p-card-name { font-size: 16px; margin: 0; line-height: 1.35; font-weight: 700; }

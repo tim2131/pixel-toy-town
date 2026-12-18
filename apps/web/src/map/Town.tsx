@@ -4,7 +4,7 @@ import { HALL_INFO, STAMPS, type Hall } from '@ptt/shared'
 import { adjacentProp, BUILDINGS, buildingAt, CAT, doorAt, findPath, H, nearestWalkable, placeName, propAt, START, T, W, walkable, type Prop } from './town'
 import { carOnTile, drawActors, drawGuides, makeActors, updateActors } from './actors'
 import { takePendingDir } from '../components/Boot'
-import { renderLights, renderNight, renderStatic } from './art'
+import { drawSignals, renderLights, renderNight, renderStatic } from './art'
 import { catGrid, picoGrid, playerGrid, spriteCanvas, type Dir } from '../pixel/sprites'
 import { useGo } from '../components/Transition'
 import { HALL_COLOR, usePico } from '../components/Pico'
@@ -214,7 +214,9 @@ export function Town({ onQuick }: { onQuick?: () => void } = {}) {
       if (night) renderNight(ctx, still ? 0 : now, W * T, H * T)
       const dt = Math.min(100, now - lastT); lastT = now
       if (!still) updateActors(actors, dt, s, now)
+      drawSignals(ctx, still ? 0 : now, false)
       drawActors(ctx, actors, now, night)
+      drawSignals(ctx, still ? 0 : now, true)
       drawGuides(ctx, still ? 0 : now, s)
       renderLights(ctx, still ? 0 : now, night)
       // 屋頂的貓
