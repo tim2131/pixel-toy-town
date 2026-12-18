@@ -15,7 +15,7 @@ export interface SeedProduct {
 
 const P = (hall: Hall, rows: Omit<SeedProduct, 'hall'>[]) => rows.map((r) => ({ hall, ...r }))
 
-export const PRODUCTS: SeedProduct[] = [
+const RAW_PRODUCTS: SeedProduct[] = [
   ...P('kaiju', [
     { name: '荒頸獸 RUDO 軟膠', series: '店長看板', price: 2480, featured: true, stock: 12, sold: 57, badge: 'new', age: '15+', size: '全長 32 cm・高 21 cm', material: '軟膠（PVC）＋夜光件', release: -6, options: [['標準配色', 0, 8], ['夜光限定色', 400, 4]], specs: { height: 21, joints: '頭、雙手、尾巴', glow: true },
       summary: '本店原創看板怪獸：岩刺項圈、長吻與尾端骨錘，裂縫會夜光', description: '從廢墟大樓後方探出頭的那隻，就是牠。以粗脖巨蜥為靈感重新設計的雙足巨獸：前傾的身體、粗壯的脖子圍著一圈岩刺、長長的吻部，尾巴末端是一顆骨錘。\n\n身上的熔岩裂縫使用夜光軟膠，關燈後會透出橘色微光。頭、雙手、尾巴可轉動。\n\n附贈：瓦礫地台 1 片、號外報紙小卡 1 張。',
@@ -148,6 +148,51 @@ export const PRODUCTS: SeedProduct[] = [
       stats: { kinds: 6, secret: '1 款', cute: 4 }, art: { kind: 'tv', seed: 373, palette: ['#a16207', '#86efac', '#1f2937'] } },
   ]),
 ]
+
+/** 商品示意照片（apps/web/public/photos/）：商品是虛構的，照片只示意「這類商品大概的樣子」；來源與授權見網站「素材來源」頁 */
+export const PRODUCT_PHOTOS: Record<string, string> = {
+  '荒頸獸 RUDO 軟膠': 'rudo-figure',
+  '荒頸獸 RUDO 1/350 GK 胸像': 'rudo-bust',
+  '荒頸獸手機殼': 'phone-case',
+  '廢墟號外馬克杯': 'mug',
+  '渦潮甲獸 MARU': 'maru',
+  '燈籠鰭獸 HOTARU': 'hotaru',
+  '熔岩犀角獸 GANRO': 'ganro',
+  '灰燼翼獸 SUSU': 'susu',
+  '齒輪甲蟲 BOLT': 'bolt',
+  '鐵橋爬行獸 RAIL': 'rail',
+  '崩落大樓場景組': 'ruin-diorama',
+  '探照燈與防空洞配件包': 'searchlight',
+  'VX-07 先鋒號': 'vx07',
+  'VX-07S 先鋒號 夜戰型': 'vx07s',
+  'TANK-HEAD 掘進者': 'tank-head',
+  '起重型工兵機 CRANE-9': 'crane9',
+  '燕型偵察機 SWIFT': 'swift',
+  '蜂鳥無人機群（3 機組）': 'drones',
+  '重型光束砲配件組': 'beam-cannon',
+  'VX-07 景品公仔「出擊姿勢」': 'vx07-prize',
+  '格納庫整備架': 'hangar-rack',
+  '月面登陸艇 LUNA-1': 'luna1',
+  '月球車與太空人組': 'rover',
+  '探測衛星 ECHO': 'echo',
+  '星雲投影燈': 'nebula-lamp',
+  '巡航艦 ORION-X': 'orion-x',
+  '小型穿梭機': 'shuttle',
+  '行星軌道儀': 'orrery',
+  '軌道站 ORBIT-7 發光模型': 'orbit7',
+  '太空人景品 坐姿公仔': 'astronaut',
+  '夜光星座拼圖 500 片': 'puzzle',
+  '布丁小熊扭蛋': 'pudding-bear',
+  '馬卡龍兔盲盒': 'macaron-bunny',
+  '迷你雞排攤扭蛋': 'mini-food',
+  '珍奶小精靈吊飾': 'boba-charm',
+  '睡衣精靈盲盒': 'pajama-box',
+  '抱枕精靈': 'plush',
+  '迷你電鍋扭蛋': 'rice-cooker',
+  '復古電視盲盒': 'retro-tv',
+}
+
+export const PRODUCTS: SeedProduct[] = RAW_PRODUCTS.map((p) => (PRODUCT_PHOTOS[p.name] ? { ...p, art: { ...p.art, photo: `/photos/${PRODUCT_PHOTOS[p.name]}.webp` } } : p))
 
 export interface SeedKuji {
   hall: Hall; name: string; tagline: string; price: number

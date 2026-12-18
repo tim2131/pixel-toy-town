@@ -19,6 +19,7 @@
 .pd-top { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 48px); align-items: start; }
 .pd-stage { position: sticky; top: calc(var(--hud-h) + 16px); }
 .pd-stage-tags { position: absolute; left: 14px; top: 14px; pointer-events: none; }
+.pd-photo-note { margin: 8px 2px 0; font-size: 12px; color: var(--muted); line-height: 1.5; a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; } }
 .pd-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 6px; color: var(--muted); font-size: 14px; a { color: var(--muted); } }
 .pd-sku { margin-left: auto; font-size: 12px; opacity: .7; font-variant-numeric: tabular-nums; }
 .pd-name { font-family: var(--f-head, var(--f-dot)); font-weight: 700; font-size: clamp(26px, 3.2vw, 38px); line-height: 1.2; margin: 0 0 8px; }

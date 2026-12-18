@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
-import { BADGES, discountPct, HALL_INFO, MAX_QTY, typeName, type Art, type ProductCard as Card } from '@ptt/shared'
+import { BADGES, discountPct, HALL_INFO, MAX_QTY, PHOTO_PATH, typeName, type Art, type ProductCard as Card } from '@ptt/shared'
 import { useTypes } from '../lib/types'
 import { artUrl } from '../pixel/art'
 import { countdown, money } from '../lib/format'
@@ -22,10 +22,11 @@ export function PixelBox({ children, className = '', as: Tag = 'div', ...rest }:
   return <Tag className={`px-box ${className}`} {...rest}>{children}</Tag>
 }
 
-/** 商品圖：有上傳照片用照片，否則用像素圖 */
+/** 商品圖：有上傳照片用照片，其次用示範照片（站內 /photos/），都沒有才用像素圖 */
 export function ProductArt({ art, image, alt, size = 'md', className = '' }: { art: Art; image?: string | null; alt: string; size?: 'sm' | 'md' | 'lg'; className?: string }) {
-  return image
-    ? <img className={`p-art p-art-photo ${size} ${className}`} src={image} alt={alt} loading="lazy" decoding="async" />
+  const photo = image || (art && typeof art.photo === 'string' && PHOTO_PATH.safeParse(art.photo).success ? art.photo : null)
+  return photo
+    ? <img className={`p-art p-art-photo ${size} ${className}`} src={photo} alt={alt} loading="lazy" decoding="async" />
     : <img className={`p-art ${size} ${className}`} src={artUrl(art, size === 'lg' ? 12 : 8)} alt={alt} width={32} height={32} />
 }
 

@@ -1,6 +1,9 @@
 // 前後端共用：常數、驗證規則、資料型別
 import { z } from 'zod'
 
+/** 商品示範照片路徑：只能是站內 /photos/ 底下的 .webp 檔 */
+export const PHOTO_PATH = z.string().max(80).regex(/^\/photos\/[a-z0-9-]+\.webp$/, '照片路徑不正確')
+
 /* ------------------------------------------------------------ 品牌與示範帳號 */
 export const BRAND = { name: '8 Bit 玩具', en: '8 BIT TOYS', slogan: '走進每一棟樓，都是一個玩具世界' } as const
 export const DEMO_PASSWORD = 'Demo1234!'
@@ -209,7 +212,7 @@ export const productSchema = z.object({
   saleEndsAt: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, '請選擇特價截止時間'), z.literal('')]).default(''),
   featured: z.boolean().default(false),
   imageId: z.union([z.coerce.number().int().positive(), z.null()]).default(null),
-  art: z.object({ kind: z.string().max(16), seed: z.coerce.number().int().min(0).max(999999), palette: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).max(4).optional() }),
+  art: z.object({ kind: z.string().max(16), seed: z.coerce.number().int().min(0).max(999999), palette: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).max(4).optional(), photo: PHOTO_PATH.optional() }),
   stock: z.coerce.number().int().min(0, '庫存不能是負數').max(9999),
   badge: z.enum(['', 'new', 'limited', 'preorder', 'hot']).default(''),
   age: z.string().trim().max(10).default(''),
@@ -266,7 +269,8 @@ export const replySchema = z.object({ reply: z.string().trim().min(2, '請輸入
 export interface Me { email: string; name: string; phone: string; address: string; role: Role; createdAt: string }
 export interface Paged<T> { data: T[]; total: number; page: number; pages: number; per: number; counts?: Record<string, number> }
 /** 像素圖產生參數：kind 決定畫哪一種玩具，seed 決定細節，palette 為主色 */
-export interface Art { kind: string; seed: number; palette?: string[] }
+/** 商品示範照片：只允許站內 /photos/ 底下的 webp（不能指到外部網址） */
+export interface Art { kind: string; seed: number; palette?: string[]; photo?: string }
 export interface ProductCard {
   id: number; sku: string; hall: Hall; name: string; series: string
   /** price 為原價；salePrice 有值代表目前特價中（已由伺服器判斷是否過期） */

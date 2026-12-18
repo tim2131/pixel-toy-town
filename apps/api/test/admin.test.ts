@@ -225,3 +225,25 @@ describe('操作紀錄', () => {
     expect(r.body.data[0]).toMatchObject({ action: '新增優惠碼', target: 'LOGME1', who: '陳店長' })
   })
 })
+
+describe('商品示意照片', () => {
+  it('種子商品都有站內 /photos/ 的示意照片', async () => {
+    const guest = await client()
+    const r = await guest.get('/products?per=48').expect(200)
+    const items = r.body.data as { image: string | null; art: { photo?: string } }[]
+    expect(items.length).toBeGreaterThan(0)
+    for (const p of items) {
+      expect(p.image).toMatch(/^\/photos\/[a-z0-9-]+\.webp$/)
+      expect(p.art.photo).toBe(p.image)
+    }
+  })
+
+  it('後台不能把示意照片設成外部網址或站外路徑', async () => {
+    const admin = await client('admin')
+    const base = { hall: 'kaiju', type: 'other', name: '測試商品', price: 100, stock: 1, summary: '一句話介紹', description: '這是測試用的商品介紹文字', status: 'active' }
+    for (const photo of ['https://evil.example/x.webp', '//evil.example/x.webp', '/photos/../api/x.webp', '/photos/x.svg', 'javascript:alert(1)']) {
+      await admin.post('/admin/products', { ...base, art: { kind: 'capsule', seed: 1, photo } }).expect(400)
+    }
+    await admin.post('/admin/products', { ...base, art: { kind: 'capsule', seed: 1, photo: '/photos/mug.webp' } }).expect(201)
+  })
+})

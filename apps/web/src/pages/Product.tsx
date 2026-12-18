@@ -94,6 +94,7 @@ function ProductView({ p, related, reload }: { p: ProductDetail; related: Card[]
         <div className="pd-stage">
           <ToyStage hall={p.hall} art={p.art} image={p.image} name={p.name} />
           <div className="pd-stage-tags"><Tags p={p} /></div>
+          {p.art.photo && p.image === p.art.photo && <p className="pd-photo-note">示意照片：商品為虛構，照片只示意同類商品的外觀（<Link to="/credits">來源與授權</Link>）</p>}
         </div>
 
         <div className="pd-info" ref={buyRef} id="buy">

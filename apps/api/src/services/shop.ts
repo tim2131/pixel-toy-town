@@ -1,5 +1,5 @@
 // 商品、價格、購物車與優惠碼的共用邏輯：價格一律由伺服器計算（特價是否有效、運費、折扣）
-import { FREE_SHIPPING, MAX_QTY, shippingFee, type Art, type Badge, type Hall, type ProductCard, type ProductDetail, type ProductType, type ShipMethod, type SpecField, type TypeDef, type TypeFamily } from '@ptt/shared'
+import { FREE_SHIPPING, MAX_QTY, PHOTO_PATH, shippingFee, type Art, type Badge, type Hall, type ProductCard, type ProductDetail, type ProductType, type ShipMethod, type SpecField, type TypeDef, type TypeFamily } from '@ptt/shared'
 import { exec, json, pool, q, type Db, type Row } from '../db/pool'
 import { HttpError } from '../lib/errors'
 
@@ -13,12 +13,17 @@ export const unitPrice = (r: Row) => (saleActive(r) ? Number(r.sale_price) : Num
 /** SQL 版的實際售價（排序、篩選價格區間用） */
 export const PRICE_SQL = '(CASE WHEN p.sale_price IS NOT NULL AND (p.sale_ends_at IS NULL OR p.sale_ends_at > UTC_TIMESTAMP()) THEN p.sale_price ELSE p.price END)'
 export const imgUrl = (id: unknown) => (id ? `/api/img/${id}` : null)
+/** 沒有上傳圖片時，改用示範照片（只接受站內 /photos/*.webp，資料被竄改也不會指到外部） */
+export const photoOf = (art: unknown): string | null => {
+  const a = json<Art | null>(art, null)
+  return a && typeof a.photo === 'string' && PHOTO_PATH.safeParse(a.photo).success ? a.photo : null
+}
 
 export const toCard = (r: Row): ProductCard => ({
   id: r.id as number, sku: r.sku as string, hall: r.hall as Hall, name: r.name as string, series: r.series as string,
   price: Number(r.price), salePrice: saleActive(r) ? Number(r.sale_price) : null, saleEndsAt: saleActive(r) ? iso(r.sale_ends_at) : null,
   featured: !!Number(r.featured), stock: Number(r.stock), sold: Number(r.sold), badge: (r.badge as Badge) || '', summary: r.summary as string,
-  art: json<Art>(r.art, { kind: 'capsule', seed: Number(r.id) }), image: imgUrl(r.image_id),
+  art: json<Art>(r.art, { kind: 'capsule', seed: Number(r.id) }), image: imgUrl(r.image_id) ?? photoOf(r.art),
   type: (r.type as ProductType) || 'other', releaseAt: r.release_at ? String(r.release_at).slice(0, 10) : null,
   rating: r.rating ? Number(r.rating) : 0, reviews: Number(r.review_count ?? 0), hasOptions: !!Number(r.has_options ?? 0),
 })

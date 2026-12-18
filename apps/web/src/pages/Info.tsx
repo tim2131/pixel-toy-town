@@ -1,4 +1,4 @@
-// 資訊頁：最新消息（列表／內文）、發售行事曆、購物指南、常見問題、一番賞規則、關於我們、聯絡我們、隱私權政策、服務條款
+// 資訊頁：最新消息（列表／內文）、發售行事曆、購物指南、常見問題、一番賞規則、關於我們、聯絡我們、素材來源、隱私權政策、服務條款
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { contactSchema, HALL_INFO, MESSAGE_TOPICS, NEWS_CATEGORIES, type MessageTopic, type NewsCategory, type NewsItem, type Paged, type ProductCard as Card } from '@ptt/shared'
@@ -6,6 +6,7 @@ import { api, ApiError } from '../lib/api'
 import { useFetch, useTitle } from '../lib/hooks'
 import { useSession } from '../lib/session'
 import { ymd } from '../lib/format'
+import { MODEL_CREDITS, PHOTO_CREDITS } from '../lib/credits'
 import { Btn, Crumbs, Empty, ErrorBox, Field, Loading, Pager, ProductCard } from '../components/ui'
 
 function InfoPage({ title, en, crumbs, children, wide = false }: { title: string; en: string; crumbs?: { label: string; to?: string }[]; children: ReactNode; wide?: boolean }) {
@@ -182,7 +183,42 @@ export function About() {
         {(['kaiju', 'mecha', 'space', 'gacha'] as const).map((h) => <Link key={h} to={`/hall/${h}`} className={`about-hall dot-${h}`}><b>{HALL_INFO[h].name}</b><small>{HALL_INFO[h].place}</small><span>{HALL_INFO[h].desc}</span></Link>)}
       </div>
       <section><h2>門市資訊（虛構）</h2><dl className="info-dl"><div><dt>地址</dt><dd>像素市玩具大道 8 號 1F</dd></div><div><dt>營業時間</dt><dd>週二至週日 12:00–21:00（週一公休）</dd></div><div><dt>客服</dt><dd>線上客服留言，1 個工作天內回覆</dd></div></dl></section>
-      <p className="info-note">這是一個作品集示範網站。所有品牌、角色、商品與店家資訊皆為原創虛構，與任何真實公司或作品無關。</p>
+      <p className="info-note">這是一個作品集示範網站。所有品牌、角色、商品與店家資訊皆為原創虛構，與任何真實公司或作品無關；商品示意照片與部分 3D 模型為第三方免費授權素材，見<Link to="/credits">素材來源</Link>。</p>
+    </InfoPage>
+  )
+}
+
+/* ------------------------------------------------------------ 素材來源 */
+const ext = { target: '_blank', rel: 'noopener noreferrer' } as const
+export function Credits() {
+  return (
+    <InfoPage title="素材來源" en="CREDITS" wide>
+      <p className="info-lead">這個網站的角色、品牌、商品與程式都是原創虛構；下面這些第三方素材都是免費授權，依授權條款標示作者與出處。網站由 Tim 與 AI（Claude）協作完成。</p>
+      <section>
+        <h2>3D 模型</h2>
+        <ul className="credit-list">
+          {MODEL_CREDITS.map((m) => <li key={m.title}><a href={m.url} {...ext}>〈{m.title}〉</a> by {m.author}・<a href={m.licenseUrl} {...ext}>{m.license}</a><small>{m.use}</small></li>)}
+        </ul>
+      </section>
+      <section>
+        <h2>商品示意照片</h2>
+        <p className="info-note">商品都是虛構的，照片只用來示意「這類商品大概的樣子」，不代表照片作者或任何品牌與本店有關。照片皆經去背，合成到本站各館的場景裡做成宣傳圖。</p>
+        <div className="credit-table-wrap">
+          <table className="credit-table">
+            <thead><tr><th>商品</th><th>照片</th><th>作者</th><th>來源・授權</th></tr></thead>
+            <tbody>
+              {PHOTO_CREDITS.map((c) => (
+                <tr key={c.file}>
+                  <td>{c.product}</td>
+                  <td><img src={`/photos/${c.file}.webp`} alt="" width={56} height={56} loading="lazy" decoding="async" /></td>
+                  <td>{c.author}</td>
+                  <td>{c.url ? <a href={c.url} {...ext}>{c.source}</a> : c.source}・{c.licenseUrl ? <a href={c.licenseUrl} {...ext}>{c.license}</a> : c.license}{c.note && <small>{c.note}</small>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </InfoPage>
   )
 }
@@ -242,5 +278,5 @@ export const Terms = () => <Legal title="服務條款" en="TERMS" items={[
   ['會員帳號', '請妥善保管帳號密碼。若發現帳號遭他人使用，請立即聯絡客服；違反條款的帳號可能被停權。'],
   ['商品與價格', '商品圖片與資訊以頁面為準，若有標示錯誤，本站保有取消訂單的權利並會通知你。'],
   ['一番賞', '一番賞為機率型商品，開獎結果以系統紀錄為準，詳見一番賞規則。'],
-  ['智慧財產', '本站所有角色、品牌、圖像與程式碼皆為原創，未經同意請勿轉載或商業使用。'],
+  ['智慧財產', '本站的角色、品牌與程式碼為原創，未經同意請勿轉載或商業使用。商品示意照片與部分 3D 模型為第三方免費授權素材，依各自授權使用，詳見「素材來源」頁。'],
 ]} />

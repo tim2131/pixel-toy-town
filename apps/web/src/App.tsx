@@ -32,6 +32,7 @@ const About = lazy(() => info().then((m) => ({ default: m.About })))
 const Contact = lazy(() => info().then((m) => ({ default: m.Contact })))
 const Privacy = lazy(() => info().then((m) => ({ default: m.Privacy })))
 const Terms = lazy(() => info().then((m) => ({ default: m.Terms })))
+const Credits = lazy(() => info().then((m) => ({ default: m.Credits })))
 
 function Splash() {
   return <div className="splash"><img src={picoUrl(8)} alt="" width={96} height={96} /><b>8 BIT TOYS</b><span>讀取中…</span></div>
@@ -79,6 +80,7 @@ export default function App() {
                     <Route path="contact" element={<Contact />} />
                     <Route path="privacy" element={<Privacy />} />
                     <Route path="terms" element={<Terms />} />
+                    <Route path="credits" element={<Credits />} />
                     <Route path="*" element={<NotFound />} />
                   </Route>
                 </Routes>

@@ -53,3 +53,17 @@
 @media (prefers-reduced-motion: reduce) { .nf-pico { animation: none; } }
 .nf-act { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .nf-halls { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; a { color: var(--muted); font-size: 14px; } }
+
+/* ------------------------------------------------------------ 素材來源 */
+.credit-list { display: grid; gap: 10px; padding-left: 1.2em; margin: 0;
+  li small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+}
+.credit-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 2px solid var(--line); border-radius: 8px; }
+.credit-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px;
+  th, td { padding: 8px 10px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); }
+  th { background: var(--panel-2); font-weight: 700; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  img { display: block; width: 56px; height: 56px; object-fit: cover; border-radius: 4px; background: var(--panel-2); }
+  td small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  a { text-decoration: underline; text-underline-offset: 3px; }
+}

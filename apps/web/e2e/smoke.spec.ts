@@ -43,7 +43,7 @@ test.describe('前台瀏覽', () => {
   })
 
   test('資訊頁都能開，未知網址顯示 404', async ({ page }) => {
-    for (const path of ['/news', '/release', '/guide', '/faq', '/kuji-rules', '/about', '/contact', '/privacy', '/terms']) {
+    for (const path of ['/news', '/release', '/guide', '/faq', '/kuji-rules', '/about', '/contact', '/privacy', '/terms', '/credits']) {
       await page.goto(path)
       await expect(page.locator('h1').first(), path).toBeVisible()
     }
