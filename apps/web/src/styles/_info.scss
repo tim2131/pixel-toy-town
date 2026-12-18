@@ -7,7 +7,7 @@
 .info-note { font-size: 13px; color: var(--muted); border-left: 4px solid var(--yellow); padding: 8px 12px; background: var(--panel); border-radius: 0 8px 8px 0; }
 .info-toc { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; a { padding: 6px 12px; border-radius: 99px; background: var(--panel); border: 2px solid var(--line); text-decoration: none; color: var(--text); font-size: 14px; } }
 .info section[id] { scroll-margin-top: calc(var(--hud-h) + 16px); }
-.info-table { overflow-x: auto; table { width: 100%; border-collapse: collapse; min-width: 420px; } th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; } th { color: var(--muted); font-size: 13px; } }
+.info-table { overflow-x: auto; table { width: 100%; border-collapse: collapse; } th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; } th { color: var(--muted); font-size: 13px; } }
 .steps-list { counter-reset: s; list-style: none; padding: 0; li { counter-increment: s; position: relative; padding: 10px 0 10px 46px; border-bottom: 1px dashed var(--line);
   &::before { content: counter(s); position: absolute; left: 0; top: 10px; width: 32px; height: 32px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-family: var(--f-px); font-size: 12px; border-radius: 6px; } } }
 .info-dl { margin: 0; display: grid; gap: 6px; div { display: flex; gap: 12px; } dt { width: 6em; flex: none; color: var(--muted); } dd { margin: 0; } }

@@ -198,6 +198,11 @@
 }
 @keyframes odds-flash { 0%, 30% { background: color-mix(in srgb, var(--hi), transparent 70%); } 100% { background: transparent; } }
 .odds-prize { display: flex; align-items: center; gap: 10px; .p-art { width: 40px; height: 40px; flex: none; } span { display: grid; } small { color: var(--muted); font-size: 12px; } }
+// 手機：四欄都放得下（不用左右捲），圖示縮小、間距收緊，長的賞品名稱自動換行
+@media (max-width: 560px) {
+  .odds { min-width: 0; th, td { padding: 8px 5px; } th { font-size: 12px; } .num { font-size: 14px; } }
+  .odds-prize { gap: 6px; .p-art { width: 28px; height: 28px; } b { font-size: 14px; line-height: 1.35; } small { font-size: 11px; } }
+}
 .odds-note { font-size: 13px; color: var(--muted); margin-top: 10px; }
 .kj-draw { padding: 18px; display: grid; gap: 12px; h2 { font-size: 20px; margin: 0; } }
 .kd-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
@@ -349,8 +354,11 @@
 @media (max-width: 900px) {
   .cart-grid, .co-grid { grid-template-columns: minmax(0, 1fr); }
   .cart-sum, .co-sum { position: static; }
-  .cart-line { grid-template-columns: 64px minmax(0, 1fr) 32px; grid-template-areas: 'a i d' 'a p p' 'q q m'; gap: 8px 12px;
-    .cl-art { grid-area: a; width: 64px; height: 64px; } .cl-info { grid-area: i; } .cl-del { grid-area: d; } .cl-price { grid-area: p; justify-items: start; grid-auto-flow: column; gap: 8px; } .qty { grid-area: q; } .cl-amount { grid-area: m; align-self: center; }
+  // 手機：圖｜名稱｜刪除；價格；數量（靠左、不撐滿）｜小計（靠右，整個看得到）
+  .cart-line { grid-template-columns: 64px minmax(0, 1fr) auto; grid-template-areas: 'a i d' 'a p p' 'q q m'; gap: 8px 12px;
+    .cl-art { grid-area: a; width: 64px; height: 64px; } .cl-info { grid-area: i; } .cl-del { grid-area: d; justify-self: end; } .cl-price { grid-area: p; justify-items: start; grid-auto-flow: column; gap: 8px; }
+    .qty { grid-area: q; justify-self: start; } .cl-amount { grid-area: m; align-self: center; justify-self: end; min-width: 0; white-space: nowrap; }
+    .cl-name { white-space: normal; }
   }
 }
 

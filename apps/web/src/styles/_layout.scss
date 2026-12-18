@@ -92,6 +92,8 @@ main { flex: 1; outline: none; }
   .foot-note + .foot-note { border-top: 0 !important; padding-top: 0; margin-top: -6px; a { text-decoration: underline; } }
 }
 @media (max-width: 640px) { .foot-inner { grid-template-columns: 1fr 1fr; > div:first-child { grid-column: 1 / -1; } } }
+// 手機：右下角的皮可按鈕是浮在畫面上的，頁尾最後幾行多留一段空白，捲到底時字不會被它蓋住
+@media (max-width: 960px) { .foot-inner { padding-bottom: 88px; } }
 
 /* ------------------------------------------------------------ 共用區塊標題 */
 .sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
