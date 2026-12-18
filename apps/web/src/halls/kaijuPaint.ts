@@ -1,9 +1,10 @@
 // 寫實巨獸「荒頸獸 RUDO」的繪製：先把尾巴、身體、頭頸三個部位各畫成一張高解析度圖
 // （岩質鱗片紋理 → 形體明暗 → 邊緣內陰影 → 背光輪廓光），每一格只做旋轉／位移與動態發光，效能穩定
+import { newCanvas } from './canvasLoss'
 import { rng } from '../pixel/grid'
 
 type Ctx = CanvasRenderingContext2D
-const cvs = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c }
+const cvs = (w: number, h: number) => newCanvas(Math.ceil(w), Math.ceil(h))
 
 /**
  * 皮膚紋理：多層平滑雜訊做出起伏的瘤狀厚皮，再用「脊線雜訊」刻出深溝與龜裂（像結痂的熔岩岩殼），可無縫重複。

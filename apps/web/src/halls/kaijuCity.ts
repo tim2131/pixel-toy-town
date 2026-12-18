@@ -1,5 +1,6 @@
 // 怪獸館背景：1940 年代被破壞的城市（三層遠近：遠景剪影 → 中景建築立面 → 前景電線桿與瓦礫）
 // 建築類型：紅磚洋樓（拱窗、山牆、騎樓）、黑瓦木造店屋（直式木招牌）、鐘樓、圓頂銀行、煙囪、水塔、燒剩的木骨架
+import { newCanvas } from './canvasLoss'
 import { rng } from '../pixel/grid'
 
 type Ctx = CanvasRenderingContext2D
@@ -174,7 +175,7 @@ function nearLayer(g: Ctx, w: number, h: number, seed: number) {
 }
 
 export function buildCity(w: number, h: number) {
-  const mk = () => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c }
+  const mk = () => newCanvas(w, h)
   const far = mk(), mid = mk(), near = mk(), fires: Fire[] = []
   farSkyline(far.getContext('2d')!, w, h, h * 0.66, '#615548', 3)
   farSkyline(far.getContext('2d')!, w, h, h * 0.7, '#4b4137', 11)

@@ -1,5 +1,6 @@
 // 怪獸館的「寫實新聞片」場景：高解析度繪製，濃霧、灰燼、探照燈光束、火光、膠片顆粒與暗角
 // 巨獸為原創的「荒頸獸 RUDO」（以粗脖巨蜥為原型的雙足巨獸），不使用任何既有作品角色
+import { lossGen, newCanvas } from './canvasLoss'
 import { rng } from '../pixel/grid'
 import { buildCity, type Fire } from './kaijuCity'
 import { drawBits, drawHouse, drawHouseDust, makeHouse, type House } from './kaijuHouse'
@@ -7,13 +8,13 @@ import { drawKaijuSprite, kaijuMeta, kaijuSpriteSettled, kaijuTailSeq, loadKaiju
 import { drawTailStrips, TAIL_PIVOT_PT, TAIL_SEGS, tailSpan, drawKaijuBody, drawKaijuGlow, drawTailCloseup, idlePose, makeKaijuArt, type KaijuArt } from './kaijuPaint'
 
 type Ctx = CanvasRenderingContext2D
-interface Layers { w: number; h: number; far: HTMLCanvasElement; mid: HTMLCanvasElement; near: HTMLCanvasElement; noise: HTMLCanvasElement; art: KaijuArt; dpr: number; fires: Fire[] }
+interface Layers { w: number; h: number; far: HTMLCanvasElement; mid: HTMLCanvasElement; near: HTMLCanvasElement; noise: HTMLCanvasElement; art: KaijuArt; dpr: number; fires: Fire[]; gen: number }
 
 /** 日間模式：霧濛濛、滿天煙塵的白天（不是夜裡的火光） */
 let DAY = false
 export const setKaijuDay = (d: boolean) => { DAY = d }
 
-const cvs = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c }
+const cvs = (w: number, h: number) => newCanvas(w, h)
 
 /** 膠片顆粒（重複使用的雜訊圖） */
 function makeNoise() {
@@ -26,7 +27,7 @@ function makeNoise() {
 export function makeLayers(w: number, h: number, dpr = 1): Layers {
   const noise = makeNoise()
   const { far, mid, near, fires } = buildCity(w, h)
-  return { w, h, far, mid, near, noise, art: makeKaijuArt(Math.min(1.6, h / 330) * dpr), dpr, fires }
+  return { w, h, far, mid, near, noise, art: makeKaijuArt(Math.min(1.6, h / 330) * dpr), dpr, fires, gen: lossGen() }
 }
 
 function sky(ctx: Ctx, w: number, h: number, t: number) {
@@ -176,7 +177,7 @@ const BLUR = new WeakMap<object, Record<string, HTMLCanvasElement>>()
 function blurred(L: Layers, key: 'far' | 'mid', px: number) {
   let m = BLUR.get(L); if (!m) BLUR.set(L, (m = {}))
   if (!m[key]) {
-    const src = L[key], c = document.createElement('canvas'); c.width = src.width; c.height = src.height
+    const src = L[key], c = newCanvas(src.width, src.height)
     const g = c.getContext('2d')!
     g.filter = `blur(${px * (src.width / L.w)}px)`; g.drawImage(src, 0, 0); g.filter = 'none'
     m[key] = c
@@ -190,11 +191,14 @@ function blurred(L: Layers, key: 'far' | 'mid', px: number) {
 const lost = (c: HTMLCanvasElement | undefined) => !!c && !!(c.getContext('2d') as (CanvasRenderingContext2D & { isContextLost?: () => boolean }) | null)?.isContextLost?.()
 function ensureLayers(L: Layers) {
   const g = GRADED.get(L), bl = BLUR.get(L)
-  const bad = lost(L.far) || lost(L.mid) || lost(L.near) || lost(L.noise) || lost(HOUSES.get(L)?.house.c) || (g && [...g.values()].some(lost)) || (bl && Object.values(bl).some(lost))
+  // 任何一張快取畫布被清空過（世代號變了），或剛好正在清空中 → 整組重畫
+  const bad = L.gen !== lossGen() || lost(L.far) || lost(L.mid) || lost(L.near) || lost(L.noise) || lost(HOUSES.get(L)?.house.c) || (g && [...g.values()].some(lost)) || (bl && Object.values(bl).some(lost))
   if (!bad) return
   const c = buildCity(L.w, L.h)
   L.far = c.far; L.mid = c.mid; L.near = c.near; L.fires = c.fires; L.noise = makeNoise()
-  GRADED.delete(L); BLUR.delete(L); HOUSES.delete(L)
+  L.art = makeKaijuArt(Math.min(1.6, L.h / 330) * L.dpr)
+  GRADED.delete(L); BLUR.delete(L); HOUSES.delete(L); BG.delete(L)
+  L.gen = lossGen()
 }
 /**
  * 背景（天空、遠景、霧、探照燈）＋整片調色，畫在一張「半解析度」的畫布上再放大貼上：
@@ -206,7 +210,7 @@ function bgLayer(L: Layers, draw: (g: Ctx) => void) {
   const q = Math.min(1, 0.55 * L.dpr)
   let c = BG.get(L)
   const cw = Math.max(1, Math.round(L.w * q)), ch = Math.max(1, Math.round(L.h * q))
-  if (!c || c.width !== cw || c.height !== ch || lost(c)) { c = document.createElement('canvas'); c.width = cw; c.height = ch; BG.set(L, c) }
+  if (!c || c.width !== cw || c.height !== ch || lost(c)) { c = newCanvas(cw, ch); BG.set(L, c) }
   const g = c.getContext('2d')!
   g.setTransform(q, 0, 0, q, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1
   draw(g)
@@ -218,7 +222,7 @@ function graded(L: Layers, src: HTMLCanvasElement) {
   let m = GRADED.get(L); if (!m) GRADED.set(L, (m = new Map()))
   let c = m.get(src) as (HTMLCanvasElement & { day?: boolean }) | undefined
   if (!c || c.day !== DAY) {
-    c = document.createElement('canvas') as HTMLCanvasElement & { day?: boolean }; c.width = src.width; c.height = src.height
+    c = newCanvas(src.width, src.height) as HTMLCanvasElement & { day?: boolean }
     const g = c.getContext('2d')!
     g.drawImage(src, 0, 0); grade(g, src.width, src.height)
     g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-over'

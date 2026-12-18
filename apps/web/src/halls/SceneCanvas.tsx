@@ -72,6 +72,9 @@ export function HallScene({ hall, className = '' }: { hall: Hall; className?: st
       painter.draw(still ? 4000 : performance.now()); warm = true
     }
     const ro = new ResizeObserver(resize); ro.observe(c)
+    // 畫布被瀏覽器清空又恢復（記憶體吃緊）：恢復後是全透明的，馬上重畫一格（減少動態只畫一格的情況也補回來）
+    const restored = () => { warm = false; stillDone = false; if (painter && (!introBusy || still)) { painter.draw(still ? 4000 : performance.now()); warm = true; stillDone = still } }
+    c.addEventListener('contextrestored', restored)
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting }); io.observe(c)
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
@@ -85,7 +88,7 @@ export function HallScene({ hall, className = '' }: { hall: Hall; className?: st
       painter.draw(now)
     }
     raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect() }
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); c.removeEventListener('contextrestored', restored) }
   }, [hall, mode])
   return <canvas ref={ref} className={`hall-scene ${className}`} aria-hidden />
 }

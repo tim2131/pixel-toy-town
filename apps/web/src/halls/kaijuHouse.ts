@@ -1,5 +1,6 @@
 // 怪獸館開場的前景：1940 年代兩層木造街屋「玩具舖」（黑瓦屋頂、雨淋板、格子窗、騎樓、門板、招牌）
 // 先畫成一張高解析度圖，被尾巴掃到時切成不規則碎塊，依尾巴經過的先後順序飛出去，另外噴出木板、瓦片、玻璃碎片。
+import { newCanvas } from './canvasLoss'
 import { rng } from '../pixel/grid'
 
 type Ctx = CanvasRenderingContext2D
@@ -128,7 +129,7 @@ interface Puff { col: number; x: number; y: number; vx: number; vy: number; r: n
 /** w：房子（含屋簷）在畫面上的寬度（CSS px）。依螢幕像素比畫一張高解析度圖並預先切好碎塊。 */
 export function makeHouse(w: number, dpr: number): House {
   const h = (w * DH) / DW, q = (w / DW) * dpr
-  const c = document.createElement('canvas'); c.width = Math.round(w * dpr); c.height = Math.round(h * dpr)
+  const c = newCanvas(w * dpr, h * dpr)
   const g = c.getContext('2d')!; g.scale(q, q); shophouse(g)
   const rand = rng(77), COLS = 12, ROWS = 9, chunks: Chunk[] = [], bits: Bit[] = [], puffs: Puff[] = []
   // 不規則的格點（每個交點隨機偏移），每格再沿隨機對角線切成兩塊三角形 → 兩百多塊大小不一的碎片
