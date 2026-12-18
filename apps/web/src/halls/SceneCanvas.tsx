@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Hall } from '@ptt/shared'
 import { INTRO_MS } from './scenes'
 import { whenBooted } from '../components/Boot'
-import { loadKaijuSprite, loadKaijuTail, releaseKaijuTail } from './kaijuSprite'
+import { kaijuSpriteSettled, loadKaijuSprite, loadKaijuTail, releaseKaijuTail } from './kaijuSprite'
 import { kaijuRealHero, kaijuRealIntro, kaijuRealOutro, makeLayers, markReveal, setKaijuDay } from './kaijuReal'
 import { createMecha } from './mechaArt'
 import { createSpace } from './spaceArt'
@@ -60,13 +60,13 @@ export function HallScene({ hall, className = '' }: { hall: Hall; className?: st
     const c = ref.current
     if (!c) return
     let painter: Painter | null = null
-    let raf = 0, visible = true, last = 0, warm = false
+    let raf = 0, visible = true, last = 0, warm = false, stillDone = false
     const still = reducedMotion()
     const resize = () => {
       // 量畫布自己的大小（手機上畫布只是頁首上方的一條橫幅，不是整個頁首）
       const r = c.getBoundingClientRect()
       painter = setup(c, hall, Math.max(1, r.width), Math.max(1, r.height), 'hero')
-      warm = false
+      warm = false; stillDone = false
       // 開場正在播：先不要畫（第一格很重，會讓開場頓一下），等開場畫面靜止時再畫
       if (introBusy && !still) return
       painter.draw(still ? 4000 : performance.now()); warm = true
@@ -75,6 +75,8 @@ export function HallScene({ hall, className = '' }: { hall: Hall; className?: st
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting }); io.observe(c)
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
+      // 減少動態：只畫一格；怪獸館等巨獸影格下載完再補畫一次（不然那一格沒有巨獸）
+      if (still) { if (painter && !stillDone && (hall !== 'kaiju' || kaijuSpriteSettled())) { painter.draw(4000); stillDone = true } return }
       if (painter && !warm && introBusy && introStill) { painter.draw(now); warm = true; return }
       if (still || !visible || document.hidden || !painter || introBusy) return
       warm = true
