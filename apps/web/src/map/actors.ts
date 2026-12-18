@@ -50,6 +50,16 @@ function carBox(lane: Car['lane'], pos: number) {
 }
 type Box = ReturnType<typeof carBox>
 const hit = (a: Box, b: Box) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
+/**
+ * 紅綠燈：東西向（橫向車道）和南北向（縱向車道）輪流走。
+ * 一輪 14 秒：東西向綠燈 5 秒 → 黃燈 1.5 秒 → 全紅 0.5 秒（讓路口淨空）→ 南北向綠燈 5 秒 → 黃燈 1.5 秒 → 全紅 0.5 秒。
+ * 地圖上畫的燈號和車子看的是同一個時間（同一個函式），燈怎麼亮、車就怎麼走。
+ */
+export const SIGNAL_CYCLE = 14000
+export function signal(t: number, horiz: boolean): 'g' | 'y' | 'r' {
+  const v = ((t - (horiz ? 0 : SIGNAL_CYCLE / 2)) % SIGNAL_CYCLE + SIGNAL_CYCLE) % SIGNAL_CYCLE
+  return v < 5000 ? 'g' : v < 6500 ? 'y' : 'r'
+}
 /** 大道十字路口（兩條橫向車道 × 兩條縱向車道交會的方塊） */
 const CROSS: Box = { x0: LANES.s - 10, x1: LANES.n + 10, y0: LANES.w - 10, y1: LANES.e + 10 }
 const horizontal = (l: Car['lane']) => l === 'e' || l === 'w'
@@ -58,9 +68,9 @@ const horizontal = (l: Car['lane']) => l === 'e' || l === 'w'
  * 推進一格。車子跟真的一樣守規矩，但永遠不會擋住使用者：
  * - 人偶在車頭前方或站在車身範圍內：車子停下來等（人偶可以自由穿越馬路）
  * - 同車道前面有車：保持車距跟在後面，不會互相穿過去
- * - 十字路口：路口裡有橫向來車時，縱向的車在路口前停等（反之亦然），先進路口的先走
+ * - 十字路口：看紅綠燈，紅燈、黃燈停在路口前，綠燈才走；已經在路口裡的車會先開出去
  */
-export function updateActors(a: Actors, dt: number, player: { x: number; y: number }) {
+export function updateActors(a: Actors, dt: number, player: { x: number; y: number }, t = 0) {
   const px = player.x * T + 8, py = player.y * T + 8
   const me: Box = { x0: px - 7, x1: px + 7, y0: py - 7, y1: py + 7 }
   for (const c of a.cars) {
@@ -82,9 +92,11 @@ export function updateActors(a: Actors, dt: number, player: { x: number; y: numb
       const d = dirSign > 0 ? (o.pos - c.pos + len) % len : (c.pos - o.pos + len) % len
       if (d > 0 && d < 34) { stop = true; break }
     }
-    // 十字路口：自己還沒進路口、下一步會進去，而路口裡有另一個方向的車 → 停等
+    // 十字路口：自己還沒進路口、下一步就要進去 → 看自己方向的燈：不是綠燈就停在停止線前（黃燈也停，這些車開得慢）；
+    // 綠燈時路口裡如果還有另一個方向沒開出去的車，也先等它過
     if (!stop && !hit(carBox(c.lane, c.pos), CROSS) && hit(nextBox, CROSS)) {
-      for (const o of a.cars) if (horizontal(o.lane) !== horiz && hit(carBox(o.lane, o.pos), CROSS)) { stop = true; break }
+      if (signal(t, horiz) !== 'g') stop = true
+      else for (const o of a.cars) if (horizontal(o.lane) !== horiz && hit(carBox(o.lane, o.pos), CROSS)) { stop = true; break }
     }
     // 繞過裂縫的單線道：自己還沒進去、下一步會進去，而裡面有對向的車 → 在外面等
     if (!stop && !inOneLane(c) && inOneLane(c, nextPos)) {

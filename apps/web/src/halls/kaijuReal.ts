@@ -15,13 +15,17 @@ export const setKaijuDay = (d: boolean) => { DAY = d }
 
 const cvs = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c }
 
-export function makeLayers(w: number, h: number, dpr = 1): Layers {
+/** 膠片顆粒（重複使用的雜訊圖） */
+function makeNoise() {
   const noise = cvs(256, 256)
-  const { far, mid, near, fires } = buildCity(w, h)
-  // 膠片顆粒（重複使用的雜訊圖）
   const z = noise.getContext('2d')!, img = z.createImageData(256, 256)
   for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = Math.random() < 0.5 ? 26 : 0 }
   z.putImageData(img, 0, 0)
+  return noise
+}
+export function makeLayers(w: number, h: number, dpr = 1): Layers {
+  const noise = makeNoise()
+  const { far, mid, near, fires } = buildCity(w, h)
   return { w, h, far, mid, near, noise, art: makeKaijuArt(Math.min(1.6, h / 330) * dpr), dpr, fires }
 }
 
@@ -179,6 +183,35 @@ function blurred(L: Layers, key: 'far' | 'mid', px: number) {
   }
   return m[key]
 }
+/**
+ * 畫面外的圖層（城市、模糊、調色後的圖層）在記憶體吃緊時可能被瀏覽器清空（畫布 context lost），
+ * 結果就是房子整片不見、只剩窗火。每一格檢查一次，被清空就重畫城市、清掉快取重算。
+ */
+const lost = (c: HTMLCanvasElement | undefined) => !!c && !!(c.getContext('2d') as (CanvasRenderingContext2D & { isContextLost?: () => boolean }) | null)?.isContextLost?.()
+function ensureLayers(L: Layers) {
+  const g = GRADED.get(L), bl = BLUR.get(L)
+  const bad = lost(L.far) || lost(L.mid) || lost(L.near) || lost(L.noise) || lost(HOUSES.get(L)?.house.c) || (g && [...g.values()].some(lost)) || (bl && Object.values(bl).some(lost))
+  if (!bad) return
+  const c = buildCity(L.w, L.h)
+  L.far = c.far; L.mid = c.mid; L.near = c.near; L.fires = c.fires; L.noise = makeNoise()
+  GRADED.delete(L); BLUR.delete(L); HOUSES.delete(L)
+}
+/**
+ * 背景（天空、遠景、霧、探照燈）＋整片調色，畫在一張「半解析度」的畫布上再放大貼上：
+ * 調色用的混合模式（去飽和、色彩加深）每一格都要對整個畫面算一次，很吃效能；
+ * 背景本來就是柔焦的，用半解析度看不出差別，但每一格的運算量只剩約四分之一（進館時不會卡）
+ */
+const BG = new WeakMap<object, HTMLCanvasElement>()
+function bgLayer(L: Layers, draw: (g: Ctx) => void) {
+  const q = Math.min(1, 0.55 * L.dpr)
+  let c = BG.get(L)
+  const cw = Math.max(1, Math.round(L.w * q)), ch = Math.max(1, Math.round(L.h * q))
+  if (!c || c.width !== cw || c.height !== ch || lost(c)) { c = document.createElement('canvas'); c.width = cw; c.height = ch; BG.set(L, c) }
+  const g = c.getContext('2d')!
+  g.setTransform(q, 0, 0, q, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1
+  draw(g)
+  return c
+}
 /** 預先調色好的圖層（只算一次）：城市照舊新聞片調色，巨獸畫在調色之後，保留動漫上色 */
 const GRADED = new WeakMap<object, Map<HTMLCanvasElement, HTMLCanvasElement>>()
 function graded(L: Layers, src: HTMLCanvasElement) {
@@ -305,31 +338,35 @@ function drawHits(ctx: Ctx, t: number, sc: number) {
 }
 
 export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
+  ensureLayers(L)
   const { w, h } = L
-  sky(ctx, w, h, t)
-  ctx.drawImage(L.far, 0, 0)
-  haze(ctx, w, h, 0.5)
-  fog(ctx, w, h, h * 0.62, h * 0.12, 0.35, t)
   // 仰角構圖：腳踩在中景建築後面（畫面底下），頭頂一定留在頁首畫面裡、不會被導覽列切到
   const kb = h * 1.18, top = h * 0.07
   const M = kaijuMeta()
   const dwGuess = M ? ((kb - top) / M.foot) * (M.w / M.h) : h
   const tl = heroTimeline(t, w, dwGuess)
   const kx = tl.kx, s = Math.min((kb - top) / (HEAD_TOP * 330), (w * 0.9) / 330)
-  const ang = beams(ctx, w, h, t)
+  let ang: number[] = [0, 0]
+  // 天空、遠景、霧、探照燈、巨獸背後的火光煙，全部畫在半解析度的背景畫布上並調色（巨獸之後才畫，保留動漫上色）
+  ctx.drawImage(bgLayer(L, (g) => {
+    sky(g, w, h, t)
+    g.drawImage(L.far, 0, 0)
+    haze(g, w, h, 0.5)
+    fog(g, w, h, h * 0.62, h * 0.12, 0.35, t)
+    ang = beams(g, w, h, t)
+    // 盒繪式逆光：巨獸背後一團被火光照亮的煙，讓深色的身體從亮處浮出來
+    if (!DAY) {
+      const gx = kx + w * 0.04, gy = top + (kb - top) * 0.3, gr = (kb - top) * 0.55, fl = fireFlicker(t)
+      const rg = g.createRadialGradient(gx, gy, 0, gx, gy, gr)
+      rg.addColorStop(0, `rgba(255,150,70,${0.55 * fl})`); rg.addColorStop(0.45, `rgba(200,90,40,${0.26 * fl})`); rg.addColorStop(1, 'rgba(120,50,20,0)')
+      g.save(); g.globalCompositeOperation = 'screen'; g.fillStyle = rg; g.fillRect(gx - gr, gy - gr, gr * 2, gr * 2); g.restore()
+    }
+    grade(g, w, h)
+  }), 0, 0, w, h)
   const kAng = Math.atan2(h * 0.62 - h * 0.86, kx - w * 0.68)
   const lit = Math.max(0, 1 - Math.abs(ang[1] - kAng) * 4)
   const pose = idlePose(t)
   loadKaijuSprite()
-  // 盒繪式逆光：巨獸背後一團被火光照亮的煙，讓深色的身體從亮處浮出來
-  if (!DAY) {
-    const gx = kx + w * 0.04, gy = top + (kb - top) * 0.3, gr = (kb - top) * 0.55, fl = fireFlicker(t)
-    const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr)
-    g.addColorStop(0, `rgba(255,150,70,${0.55 * fl})`); g.addColorStop(0.45, `rgba(200,90,40,${0.26 * fl})`); g.addColorStop(1, 'rgba(120,50,20,0)')
-    ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g; ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2); ctx.restore()
-  }
-  // 先把天空、遠景調色，再畫巨獸（巨獸保留動漫上色）
-  grade(ctx, w, h)
   const sp = drawKaijuSprite(ctx, kx, top, kb, tl.anim, tl.ms)
   if (!sp) drawKaijuBody(ctx, L.art, kx, kb, s, pose, lit)
   // 走到底時被濃煙吞沒、再從煙裡走出來
@@ -437,6 +474,7 @@ function tailLead(ms: number, yTop: number, yBot: number, Lo: TailLayout) {
 const HIT_CACHE = new Map<string, number[]>()
 const ASPECT = new WeakMap<object, number>()
 export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
+  ensureLayers(L)
   const { w, h } = L
   loadKaijuSprite()
   const ms = k * INTRO_LEN
@@ -474,15 +512,17 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
   const sx = (Math.random() - 0.5) * amp, sy = (Math.random() - 0.5) * amp * 0.7
   ctx.save(); ctx.translate(sx, sy)
   const dof = w > 600
-  sky(ctx, w, h, t)
-  ctx.drawImage(dof ? blurred(L, 'far', 2.2) : L.far, 0, 0)
-  haze(ctx, w, h, 0.5)
-  fog(ctx, w, h, h * 0.62, h * 0.14, 0.5, t)
-  ctx.drawImage(dof ? blurred(L, 'mid', 1) : L.mid, 0, 0)
-  haze(ctx, w, h, 0.22)
-  fog(ctx, w, h, h * 0.78, h * 0.12, 0.35, t)
-  // 背景先調色；之後畫的巨獸保留動漫上色
-  grade(ctx, w, h)
+  // 背景（天空、遠景、中景、霧）畫在半解析度的畫布上並調色；之後畫的玩具舖與巨尾保持清晰、保留動漫上色
+  ctx.drawImage(bgLayer(L, (g) => {
+    sky(g, w, h, t)
+    g.drawImage(dof ? blurred(L, 'far', 2.2) : L.far, 0, 0)
+    haze(g, w, h, 0.5)
+    fog(g, w, h, h * 0.62, h * 0.14, 0.5, t)
+    g.drawImage(dof ? blurred(L, 'mid', 1) : L.mid, 0, 0)
+    haze(g, w, h, 0.22)
+    fog(g, w, h, h * 0.78, h * 0.12, 0.35, t)
+    grade(g, w, h)
+  }), 0, 0, w, h)
   const fi = T ? Math.min(T.n - 1, Math.max(0, Math.floor(((ms - SEQ_AT) / 1000) * T.fps))) : -1
   const END_MS = T ? (T.end / T.fps) * 1000 : 2800
   // 撞擊前：屋簷落灰

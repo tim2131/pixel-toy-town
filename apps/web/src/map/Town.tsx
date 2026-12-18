@@ -100,10 +100,23 @@ export function Town({ onQuick }: { onQuick?: () => void } = {}) {
   // 鍵盤操作
   useEffect(() => {
     const KEYS: Record<string, Dir> = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' }
-    const inMap = () => !!wrap.current && (wrap.current.contains(document.activeElement) || document.activeElement === document.body)
+    // 焦點在地圖裡（或頁面本身）：方向鍵、Enter 都給地圖
+    const inMap = () => !!wrap.current && (wrap.current.contains(document.activeElement) || document.activeElement === document.body || document.activeElement === null)
+    // 正在打字（搜尋框、表單）時不搶方向鍵；其他情況（例如剛用滑鼠點過頁首的 Logo、連結）方向鍵照樣可以走，
+    // 不用先在地圖上點一下（以前焦點留在剛點的連結上，方向鍵就沒反應）
+    const typing = () => { const a = document.activeElement as HTMLElement | null; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable) }
     const down = (e: KeyboardEvent) => {
       if (document.querySelector('.pico-layer, .modal-back')) return
-      if (!inMap()) return
+      if (e.altKey || e.ctrlKey || e.metaKey || typing()) return
+      if (!inMap()) {
+        // 焦點在頁首等其他按鈕上：只接方向鍵／WASD（Enter、空白鍵留給那個按鈕自己），並把焦點移回地圖
+        const d0 = KEYS[e.key]
+        if (!d0 || talk) return
+        e.preventDefault(); cv.current?.focus({ preventScroll: true })
+        if (help) closeHelp()
+        const s0 = st.current; s0.held = d0; s0.path = []; s0.target = null
+        return
+      }
       const s = st.current
       if (talk) {
         if (['Enter', ' ', 'z', 'Z'].includes(e.key)) { e.preventDefault(); advanceTalk() }
@@ -200,7 +213,7 @@ export function Town({ onQuick }: { onQuick?: () => void } = {}) {
       ctx.drawImage(staticLayer, 0, 0)
       if (night) renderNight(ctx, still ? 0 : now, W * T, H * T)
       const dt = Math.min(100, now - lastT); lastT = now
-      if (!still) updateActors(actors, dt, s)
+      if (!still) updateActors(actors, dt, s, now)
       drawActors(ctx, actors, now, night)
       drawGuides(ctx, still ? 0 : now, s)
       renderLights(ctx, still ? 0 : now, night)

@@ -3,6 +3,7 @@ import { rng } from '../pixel/grid'
 import { box, ground, hline, OUT, prop, px, r, text3, vline, type Ctx, type Mode } from './paint'
 import { BUILDINGS, CAT, H, PROPS, T, W, type Building, type Prop } from './town'
 import { drawPixelKaiju, kaijuState, KS, pcircle } from './kaiju8'
+import { signal } from './actors'
 
 const byId = (id: string) => PROPS.find((p) => p.id === id)!
 
@@ -405,8 +406,13 @@ export function renderLights(ctx: Ctx, t: number, night = true) {
   const sign = byId('sign'), on = Math.floor(t / 180) % 14 > 2
   text3(ctx, 'OPEN', sign.x * T + 9, sign.y * T + 2, on ? '#ff4fa3' : '#5a1f45')
   text3(ctx, 'TOYS', sign.x * T + 25, sign.y * T + 8, on ? '#4ff0e0' : '#1f4f4a')
-  const phase = Math.floor(t / 4000) % 3
-  for (const id of ['sig1', 'sig2', 'sig3', 'sig4']) { const p = byId(id); const x = p.x * T, y = p.y * T; ['#ff4766', '#ffd23f', '#7cf29c'].forEach((c, k) => { const lit = (id === 'sig1' || id === 'sig2' ? phase : (phase + 1) % 3) === k; r(ctx, x + 5, y - 20 + k * 3, 6, 2, lit ? c : '#2a2838') }) }
+  // 紅綠燈：每支燈管「停在它旁邊的那個方向」（靠右行駛，停止線右手邊的那支）：
+  // 左下 sig4（往東的車）、右上 sig3（往西的車）管東西向；左上 sig1（往南的車）、右下 sig2（往北的車）管南北向
+  for (const id of ['sig1', 'sig2', 'sig3', 'sig4']) {
+    const p = byId(id); const x = p.x * T, y = p.y * T
+    const st = signal(t, id === 'sig3' || id === 'sig4'), on = st === 'r' ? 0 : st === 'y' ? 1 : 2
+    ;['#ff4766', '#ffd23f', '#7cf29c'].forEach((c, k) => r(ctx, x + 5, y - 20 + k * 3, 6, 2, on === k ? c : '#2a2838'))
+  }
   const v = byId('vending'); if (blink(700)) r(ctx, v.x * T + v.w * T - 7, v.y * T - 2, 2, 1, '#7cf29c')
   const m = BUILDINGS[1]
   if (blink(500)) { r(ctx, m.x * T + 4, m.y * T + 50, 4, 4, '#ff4766'); r(ctx, m.x * T + m.w * T - 8, m.y * T + 50, 4, 4, '#ff4766') }

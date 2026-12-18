@@ -173,17 +173,40 @@ export interface Sandbox { id: string; lastSeenAt: Date; permanent: boolean }
 
 const parseDt = (v: unknown) => new Date(String(v).replace(' ', 'T') + 'Z')
 
+/** 鎖衝突（死結、等鎖逾時、TiDB 寫入衝突）：同時有很多新訪客進來時，清理舊沙盒的 DELETE 可能互相卡住 */
+const isLockConflict = (e: unknown) => {
+  const c = (e as { code?: string; errno?: number })?.code, n = (e as { errno?: number })?.errno
+  return c === 'ER_LOCK_DEADLOCK' || c === 'ER_LOCK_WAIT_TIMEOUT' || n === 1213 || n === 1205 || n === 9007
+}
+/** 鎖衝突就隨機等一下再試一次；清理只是順手做的事，真的不行就跳過，絕對不能讓訪客的第一個請求失敗 */
+async function tidyUp(label: string, fn: () => Promise<unknown>) {
+  for (let i = 0; i < 2; i++) {
+    try { await fn(); return } catch (e) {
+      if (!isLockConflict(e)) { logger.warn({ err: e }, `${label}失敗（略過）`); return }
+      await new Promise((r) => setTimeout(r, 30 + Math.random() * 120))
+    }
+  }
+  logger.warn(`${label}遇到鎖衝突（略過，下次再清）`)
+}
+/** 同一台機器上同時有好幾個新訪客：清理只跑一次，大家共用同一個結果 */
+let tidying: Promise<void> | null = null
+
 export async function createSandbox(ip: string): Promise<Sandbox> {
   const count = async () => Number((await q<{ n: number }>(pool, 'SELECT COUNT(*) AS n FROM sandboxes WHERE permanent = 0'))[0].n)
   if ((await count()) >= config.MAX_SANDBOXES) {
-    await purgeExpired()
-    // 還是滿的：把最久沒用的訪客沙盒讓出來（站長的正式資料不會被動到）
-    const over = (await count()) - config.MAX_SANDBOXES + 1
-    if (over > 0) {
-      const old = await q<{ id: string }>(pool, 'SELECT id FROM sandboxes WHERE permanent = 0 ORDER BY last_seen_at LIMIT ?', [Math.min(over, 50)])
-      if (old.length) await exec(pool, 'DELETE FROM sandboxes WHERE permanent = 0 AND id IN (?)', [old.map((r) => r.id)])
-      logger.info({ count: old.length }, '沙盒已滿，清出最久未使用的訪客沙盒')
-    }
+    tidying ??= (async () => {
+      await tidyUp('清除過期沙盒', purgeExpired)
+      // 還是滿的：把最久沒用的訪客沙盒讓出來（站長的正式資料不會被動到）
+      await tidyUp('清出舊沙盒', async () => {
+        const over = (await count()) - config.MAX_SANDBOXES + 1
+        if (over > 0) {
+          const old = await q<{ id: string }>(pool, 'SELECT id FROM sandboxes WHERE permanent = 0 ORDER BY last_seen_at LIMIT ?', [Math.min(over, 50)])
+          if (old.length) await exec(pool, 'DELETE FROM sandboxes WHERE permanent = 0 AND id IN (?)', [old.map((r) => r.id)])
+          logger.info({ count: old.length }, '沙盒已滿，清出最久未使用的訪客沙盒')
+        }
+      })
+    })().finally(() => { tidying = null })
+    await tidying
   }
   const id = randomBytes(16).toString('base64url')
   const ipHash = createHash('sha256').update(ip + config.JWT_SECRET).digest('hex').slice(0, 16)

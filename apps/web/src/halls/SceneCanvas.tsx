@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Hall } from '@ptt/shared'
 import { INTRO_MS } from './scenes'
 import { whenBooted } from '../components/Boot'
-import { kaijuTailReady, loadKaijuSprite } from './kaijuSprite'
+import { loadKaijuSprite, loadKaijuTail, releaseKaijuTail } from './kaijuSprite'
 import { kaijuRealHero, kaijuRealIntro, kaijuRealOutro, makeLayers, markReveal, setKaijuDay } from './kaijuReal'
 import { createMecha } from './mechaArt'
 import { createSpace } from './spaceArt'
@@ -106,7 +106,7 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
     // 等 LOADING 畫面結束、怪獸館再等開場掃尾的影格載好（最多 6 秒）才開始計時
     let t0 = 0, ready = false
     const waits: Promise<unknown>[] = [whenBooted]
-    if (hall === 'kaiju') { loadKaijuSprite(); waits.push(Promise.race([kaijuTailReady, new Promise((r) => setTimeout(r, 6000))])) }
+    if (hall === 'kaiju') { loadKaijuSprite(); waits.push(Promise.race([loadKaijuTail(), new Promise((r) => setTimeout(r, 6000))])) }
     void Promise.all(waits).then(() => { ready = true })
     let raf = 0, cue = 0, outAt = 0
     introBusy = true
@@ -118,14 +118,14 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
       cancelAnimationFrame(raf)
       if (!outAt) { markReveal(performance.now()); cb.current.onReveal?.() }
       setPhase('leaving')
-      setTimeout(() => cb.current.onDone(), 320)
+      setTimeout(() => { if (hall === 'kaiju') releaseKaijuTail(); cb.current.onDone() }, 320)
     }
     stop.current = leave
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
       if (outAt) {
         const p = (now - outAt) / outMs
-        if (p >= 1) { cancelAnimationFrame(raf); done.current = true; cb.current.onDone(); return }
+        if (p >= 1) { cancelAnimationFrame(raf); done.current = true; if (hall === 'kaiju') releaseKaijuTail(); cb.current.onDone(); return }
         painter.outro!(now, p)
         return
       }

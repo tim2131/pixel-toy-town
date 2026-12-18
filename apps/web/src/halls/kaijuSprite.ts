@@ -42,55 +42,89 @@ type Manifest = {
 }
 type TailSet = { w: number; h: number; first: number; end: number; fps: number; gx: number; gy: number; cut: number; lead: number[][] }
 const BASE = '/kaiju/'
+type Frame = ImageBitmap | HTMLImageElement
 let M: Manifest | null = null
-const frames: Record<KaijuAnim, HTMLImageElement[]> = { hero: [], roar: [] }
-const tailT: (HTMLImageElement | null)[] = []
+const frames: Record<KaijuAnim, Frame[]> = { hero: [], roar: [] }
+const tailT: (Frame | null)[] = []
 let tailSet: TailSet | null = null
 let started = false
-let tailDone: () => void = () => {}
-/** 開場掃尾的影格載好（或載入失敗、或等太久）時完成；開場要等它，免得尾巴還沒載到就掃過去了 */
-export const kaijuTailReady = new Promise<void>((ok) => { tailDone = ok })
+let manifestP: Promise<Manifest | null> | null = null
+let tailP: Promise<void> | null = null
 
 const pad = (n: number, d = 2) => String(n).padStart(d, '0')
-function img(src: string) {
+/**
+ * 解碼一張影格：用 createImageBitmap 在背景執行緒解碼，並直接縮成實際要畫的大小
+ * （影格常常是縮小畫的，原尺寸整套解開來要好幾百 MB，記憶體一吃緊瀏覽器會把畫布內容丟掉、畫面也會卡）
+ */
+async function decode(get: Promise<Blob>, src: string, w: number, h: number, scale: number): Promise<Frame> {
+  if (typeof createImageBitmap === 'function') {
+    const b = await get
+    if (scale < 0.97) return createImageBitmap(b, { resizeWidth: Math.max(1, Math.round(w * scale)), resizeHeight: Math.max(1, Math.round(h * scale)), resizeQuality: 'high' })
+    return createImageBitmap(b)
+  }
   const i = new Image()
   i.decoding = 'async'
   i.src = src
-  return (i.decode ? i.decode() : new Promise((ok, no) => { i.onload = ok; i.onerror = no })).then(() => i)
+  await (i.decode ? i.decode() : new Promise((ok, no) => { i.onload = ok; i.onerror = no }))
+  return i
 }
-/** 載入一整段影格；萬一某一張解不開，就用前一張（或後一張）補上，不會整段都不見 */
-async function loadSeq(name: (i: number) => string, n: number) {
-  const r = await Promise.all(Array.from({ length: n }, (_, i) => img(BASE + name(i)).catch(() => null)))
+/**
+ * 載入一整段影格：下載全部同時發出去（HTTP/2 很快），解碼一次最多 conc 張（不會一口氣塞爆）；
+ * 萬一某一張解不開，就用前一張（或後一張）補上
+ */
+async function loadSeq(name: (i: number) => string, n: number, w: number, h: number, scale: number, conc = 3) {
+  const bitmap = typeof createImageBitmap === 'function'
+  const gets = Array.from({ length: n }, (_, i) => (bitmap ? fetch(BASE + name(i)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))) : Promise.resolve(new Blob())))
+  gets.forEach((g) => g.catch(() => {}))
+  const r: (Frame | null)[] = Array(n).fill(null)
+  let next = 0
+  const worker = async () => { while (next < n) { const i = next++; r[i] = await decode(gets[i], BASE + name(i), w, h, scale).catch(() => null) } }
+  await Promise.all(Array.from({ length: Math.min(conc, n) }, worker))
   for (let i = 0; i < n; i++) if (!r[i]) r[i] = r[i - 1] ?? r.slice(i + 1).find((x) => x) ?? null
   if (r.some((x) => !x)) throw new Error('frames')
-  return r as HTMLImageElement[]
+  return r as Frame[]
 }
-
-/** 第一次進到怪獸館時才開始下載（不擋首屏）：開場掃尾 → 咆哮 → 主畫面循環 */
+const getManifest = () => (manifestP ??= fetch(BASE + 'manifest.json')
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error('manifest'))))
+  .then((m: Manifest) => { if (m.v !== 5) throw new Error('manifest version'); M = m; return m })
+  .catch(() => null))
+/** 頁首巨獸實際會畫多大（裝置像素）：影格只解到這個大小就好 */
+function heroScale(m: Manifest) {
+  if (typeof window === 'undefined') return 1
+  const hh = document.querySelector('.hall-hero')?.getBoundingClientRect().height || window.innerHeight * 0.58
+  const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_600_000 / Math.max(1, window.innerWidth * hh)))
+  return Math.min(1, Math.max(0.4, (hh * 1.13 * dpr * 1.08) / m.h))
+}
+/** 開場掃尾的影格：開場要等它（免得尾巴還沒載到就掃過去）；播完會釋放，下次開場再重新解碼（瀏覽器已經快取，很快） */
+export function loadKaijuTail(): Promise<void> {
+  if (tailSet && tailT.length) return Promise.resolve()
+  return (tailP ??= getManifest().then(async (m) => {
+    if (!m) return
+    // 直式螢幕（手機）用直式鏡頭那一套；只下載用得到的那一套
+    const portrait = typeof window !== 'undefined' && window.innerHeight > window.innerWidth * 1.15
+    const set = portrait && m.tailP ? m.tailP : m.tail
+    if (!set) return
+    const tag = set === m.tailP ? 'tp' : 'tt'
+    const t = await loadSeq((i) => `${tag}_${pad(set.first + i, 3)}.webp`, set.end - set.first, set.w, set.h, 1, 4).catch(() => [] as Frame[])
+    if (t.length) { tailT.length = 0; tailT.push(...Array<null>(set.first).fill(null), ...t); tailSet = set }
+  }).finally(() => { tailP = null }))
+}
+/** 開場播完：尾巴的影格用不到了，馬上釋放記憶體 */
+export function releaseKaijuTail() {
+  for (const f of tailT) if (f && 'close' in f) f.close()
+  tailT.length = 0; tailSet = null
+}
+/** 第一次進到怪獸館時才開始下載（不擋首屏）：開場掃尾 → 咆哮 → 主畫面循環（都在背景執行緒解碼） */
 export function loadKaijuSprite() {
   if (started || typeof Image === 'undefined') return
   started = true
-  // 網路太慢時最多等 8 秒，之後開場照樣播（尾巴載到哪就畫到哪）
-  setTimeout(() => tailDone(), 8000)
-  fetch(BASE + 'manifest.json')
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('manifest'))))
-    .then(async (m: Manifest) => {
-      if (m.v !== 5) throw new Error('manifest version')
-      M = m
-      // 直式螢幕（手機）用直式鏡頭那一套；只下載用得到的那一套
-      const portrait = typeof window !== 'undefined' && window.innerHeight > window.innerWidth * 1.15
-      const set = portrait && m.tailP ? m.tailP : m.tail
-      if (set) {
-        // 開場只看得到尾巴（身體一直在畫面外），所以只下載尾巴那一層
-        const tag = set === m.tailP ? 'tp' : 'tt'
-        const t = await loadSeq((i) => `${tag}_${pad(set.first + i, 3)}.webp`, set.end - set.first).catch(() => [] as HTMLImageElement[])
-        if (t.length) { tailT.push(...Array<null>(set.first).fill(null), ...t); tailSet = set }
-      }
-      tailDone()
-      frames.roar = await loadSeq((i) => `roar_${pad(i)}.webp`, m.n.roar)
-      frames.hero = await loadSeq((i) => `hero_${pad(i, 3)}.webp`, m.n.hero)
-    })
-    .catch(() => { tailDone() /* 載不到就用平面版 */ })
+  void loadKaijuTail().then(async () => {
+    const m = await getManifest()
+    if (!m) return
+    const sc = heroScale(m)
+    frames.roar = await loadSeq((i) => `roar_${pad(i)}.webp`, m.n.roar, m.w, m.h, sc).catch(() => [])
+    frames.hero = await loadSeq((i) => `hero_${pad(i, 3)}.webp`, m.n.hero, m.w, m.h, sc).catch(() => [])
+  })
 }
 export const kaijuSpriteReady = () => !!M && (frames.hero.length > 0 || frames.roar.length > 0)
 /** 走路速度、循環長度、噴火時段等（還沒載到 manifest 時回傳 null） */
