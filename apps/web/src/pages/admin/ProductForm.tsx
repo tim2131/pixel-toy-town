@@ -205,9 +205,9 @@ export default function ProductForm() {
                       return (
                         <tr key={o.id ?? `n${i}`}>
                           <td><input className="input" value={o.label} maxLength={30} onChange={(e) => upd({ label: e.target.value })} aria-label="選項名稱" /></td>
-                          <td className="num"><input className="input" type="number" value={o.priceDelta} onChange={(e) => upd({ priceDelta: e.target.value === '' ? '' : Number(e.target.value) })} aria-label="加價" /></td>
-                          <td className="num"><input className="input" type="number" min={0} value={o.stock} onChange={(e) => upd({ stock: e.target.value === '' ? '' : Number(e.target.value) })} aria-label="庫存" /></td>
-                          <td className="num">{money((saleNum ?? priceNum) + (Number(o.priceDelta) || 0))}</td>
+                          <td className="num" data-label="加價（可負數）"><input className="input" type="number" value={o.priceDelta} onChange={(e) => upd({ priceDelta: e.target.value === '' ? '' : Number(e.target.value) })} aria-label="加價" /></td>
+                          <td className="num" data-label="庫存"><input className="input" type="number" min={0} value={o.stock} onChange={(e) => upd({ stock: e.target.value === '' ? '' : Number(e.target.value) })} aria-label="庫存" /></td>
+                          <td className="num" data-label="售價">{money((saleNum ?? priceNum) + (Number(o.priceDelta) || 0))}</td>
                           <td><button type="button" className="cl-del" onClick={() => set('options', f.options.filter((_, k) => k !== i))} aria-label={`刪除選項 ${o.label}`}>✕</button></td>
                         </tr>
                       )

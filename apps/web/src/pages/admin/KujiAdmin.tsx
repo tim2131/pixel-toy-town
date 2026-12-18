@@ -176,7 +176,7 @@ function KujiNew() {
     <>
       <Crumbs items={[{ label: '一番賞', to: '/admin/kuji' }, { label: '新增' }]} />
       <AHead title="新增一番賞" sub="設定賞別與數量，右邊會即時算出每個賞的機率與整箱營收" />
-      <div className="a-two wide-left">
+      <div className="a-two kuji-new">
         <section className="a-card a-form">
           <div className="pf-row three">
             <Field label="主題館"><select className="input" value={hall} onChange={(e) => setHall(e.target.value as Hall)}>{HALLS.map((h) => <option key={h} value={h}>{HALL_INFO[h].name}</option>)}</select></Field>
