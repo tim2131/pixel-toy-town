@@ -18,6 +18,11 @@ interface Painter { draw: (t: number, k?: number) => void; outro?: (t: number, p
 
 /** 開場播放中：頁首的循環場景先暫停，兩張畫布不要搶效能（開場才會順） */
 let introBusy = false
+/**
+ * 開場畫面「靜止」的時候（還在等影格、或最後整片霧白蓋滿）：頁首場景趁這時先畫第一格，
+ * 把城市、房子、調色這些很重的快取先建好；不然收尾一開始才建，粉塵散開的那一刻會頓一下
+ */
+let introStill = false
 
 function setup(c: HTMLCanvasElement, hall: Hall, cssW: number, cssH: number, mode: 'hero' | 'intro'): Painter {
   const ctx = c.getContext('2d')!
@@ -55,19 +60,24 @@ export function HallScene({ hall, className = '' }: { hall: Hall; className?: st
     const c = ref.current
     if (!c) return
     let painter: Painter | null = null
-    let raf = 0, visible = true, last = 0
+    let raf = 0, visible = true, last = 0, warm = false
     const still = reducedMotion()
     const resize = () => {
       // 量畫布自己的大小（手機上畫布只是頁首上方的一條橫幅，不是整個頁首）
       const r = c.getBoundingClientRect()
       painter = setup(c, hall, Math.max(1, r.width), Math.max(1, r.height), 'hero')
-      painter.draw(still ? 4000 : performance.now())
+      warm = false
+      // 開場正在播：先不要畫（第一格很重，會讓開場頓一下），等開場畫面靜止時再畫
+      if (introBusy && !still) return
+      painter.draw(still ? 4000 : performance.now()); warm = true
     }
     const ro = new ResizeObserver(resize); ro.observe(c)
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting }); io.observe(c)
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
+      if (painter && !warm && introBusy && introStill) { painter.draw(now); warm = true; return }
       if (still || !visible || document.hidden || !painter || introBusy) return
+      warm = true
       if (now - last < 33) return // 30fps 就很順，省電
       last = now
       painter.draw(now)
@@ -114,7 +124,7 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
     // 直接結束（略過、或沒有收尾的館）：整層淡出
     const leave = () => {
       if (done.current) return
-      done.current = true; introBusy = false; remember()
+      done.current = true; introBusy = false; introStill = false; remember()
       cancelAnimationFrame(raf)
       if (!outAt) { markReveal(performance.now()); cb.current.onReveal?.() }
       setPhase('leaving')
@@ -129,9 +139,11 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
         painter.outro!(now, p)
         return
       }
-      if (!ready) { painter.draw(now, startK); return }
+      if (!ready) { introStill = true; painter.draw(now, startK); return }
       if (!t0) t0 = now
       const k = startK + (now - t0) / total
+      // 最後整片霧白蓋滿的那一小段，畫面不會動：頁首場景可以趁這時暖身
+      introStill = k > 0.985
       painter.draw(now, Math.min(1, k))
       // 音效時間點
       if (hall === 'kaiju' && cue === 0 && k > 0.22) { cue = 1; sfx('roar') }
@@ -140,14 +152,14 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
       if (k < 1) return
       if (!outMs) { leave(); return }
       // 進入收尾：頁首場景恢復播放，巨獸同時開始咆哮
-      outAt = now; introBusy = false; remember()
+      outAt = now; introBusy = false; introStill = false; remember()
       markReveal(now); cb.current.onReveal?.()
       setPhase('clearing')
     }
     raf = requestAnimationFrame(loop)
     const skip = () => leave()
     window.addEventListener('keydown', skip)
-    return () => { cancelAnimationFrame(raf); introBusy = false; window.removeEventListener('keydown', skip) }
+    return () => { cancelAnimationFrame(raf); introBusy = false; introStill = false; window.removeEventListener('keydown', skip) }
   }, [hall, seen])
   return (
     <div className={`hall-intro intro-${hall} ${phase}`} onClick={() => stop.current()} role="presentation">

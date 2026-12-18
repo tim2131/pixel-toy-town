@@ -124,8 +124,11 @@ export function loadKaijuSprite() {
     const sc = heroScale(m)
     frames.roar = await loadSeq((i) => `roar_${pad(i)}.webp`, m.n.roar, m.w, m.h, sc).catch(() => [])
     frames.hero = await loadSeq((i) => `hero_${pad(i, 3)}.webp`, m.n.hero, m.w, m.h, sc).catch(() => [])
-  })
+  }).catch(() => {}).finally(() => { settled = true })
 }
+let settled = false
+/** 影格下載已經結束（成功或失敗）：失敗時才退回程式畫的巨獸；還在下載時什麼都不畫（不白算、也不會先閃一隻不一樣的） */
+export const kaijuSpriteSettled = () => settled
 export const kaijuSpriteReady = () => !!M && (frames.hero.length > 0 || frames.roar.length > 0)
 /** 走路速度、循環長度、噴火時段等（還沒載到 manifest 時回傳 null） */
 export const kaijuMeta = () => M

@@ -3,7 +3,7 @@
 import { rng } from '../pixel/grid'
 import { buildCity, type Fire } from './kaijuCity'
 import { drawBits, drawHouse, drawHouseDust, makeHouse, type House } from './kaijuHouse'
-import { drawKaijuSprite, kaijuMeta, kaijuTailSeq, loadKaijuSprite, type SpriteHit } from './kaijuSprite'
+import { drawKaijuSprite, kaijuMeta, kaijuSpriteSettled, kaijuTailSeq, loadKaijuSprite, type SpriteHit } from './kaijuSprite'
 import { drawTailStrips, TAIL_PIVOT_PT, TAIL_SEGS, tailSpan, drawKaijuBody, drawKaijuGlow, drawTailCloseup, idlePose, makeKaijuArt, type KaijuArt } from './kaijuPaint'
 
 type Ctx = CanvasRenderingContext2D
@@ -368,7 +368,7 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   const pose = idlePose(t)
   loadKaijuSprite()
   const sp = drawKaijuSprite(ctx, kx, top, kb, tl.anim, tl.ms)
-  if (!sp) drawKaijuBody(ctx, L.art, kx, kb, s, pose, lit)
+  if (!sp && kaijuSpriteSettled()) drawKaijuBody(ctx, L.art, kx, kb, s, pose, lit)
   // 走到底時被濃煙吞沒、再從煙裡走出來
   if (tl.smoke > 0.01) {
     const cy = top + (kb - top) * 0.32
@@ -418,7 +418,7 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
     if (tx > 0 && t - lastHitAt > 90) { lastHitAt = t; HITS.push({ x: tx + (Math.random() - 0.5) * 30 * sc, y: ty + Math.random() * h * 0.04, t, r: 0.7 + Math.random() * 0.6 }); if (HITS.length > 90) HITS.shift() }
   }
   drawHits(ctx, t, sc)
-  if (sp) spriteEye(ctx, sp, t, tl.beam >= 0 || tl.anim === 'roar' ? 1.5 : 1); else drawKaijuGlow(ctx, kx, kb, s, pose, t)
+  if (sp) spriteEye(ctx, sp, t, tl.beam >= 0 || tl.anim === 'roar' ? 1.5 : 1); else if (kaijuSpriteSettled()) drawKaijuGlow(ctx, kx, kb, s, pose, t)
   ash(ctx, w, h, t)
   film(ctx, L, t)
 }
