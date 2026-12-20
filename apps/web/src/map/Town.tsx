@@ -1,10 +1,11 @@
 // 首頁地圖：可操控的人偶（鍵盤／點擊／觸控方向鍵）、走進建築轉場、調查彩蛋、依裝置顯示操作說明
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { HALL_INFO, STAMPS, type Hall } from '@ptt/shared'
-import { adjacentProp, BUILDINGS, buildingAt, CAT, doorAt, findPath, H, nearestWalkable, placeName, propAt, START, T, W, walkable, type Prop } from './town'
+import { adjacentProp, BUILDINGS, buildingAt, CAT, districtAt, doorAt, findPath, H, nearestWalkable, placeName, propAt, START, T, W, walkable, type Prop } from './town'
+import { warmKaiju, warmKaijuWhenIdle } from '../lib/warm'
 import { carOnTile, drawActors, drawGuides, makeActors, updateActors } from './actors'
 import { takePendingDir } from '../components/Boot'
-import { drawSignals, renderLights, renderNight, renderStatic } from './art'
+import { DOOR_TAG_LIFT, doorBox, drawDoors, drawSignals, renderLights, renderNight, renderStatic } from './art'
 import { catGrid, picoGrid, playerGrid, spriteCanvas, type Dir } from '../pixel/sprites'
 import { useGo } from '../components/Transition'
 import { HALL_COLOR, usePico } from '../components/Pico'
@@ -96,6 +97,9 @@ export function Town({ onQuick }: { onQuick?: () => void } = {}) {
     window.addEventListener('resize', onResize)
     return () => { ro.disconnect(); window.removeEventListener('resize', onResize) }
   }, [])
+
+  // 電腦網路順的話，首頁閒置幾秒就先把怪獸館開場要用的檔案抓下來（第一次進館不用等）
+  useEffect(() => warmKaijuWhenIdle(), [])
 
   // 鍵盤操作
   useEffect(() => {
@@ -211,6 +215,8 @@ export function Town({ onQuick }: { onQuick?: () => void } = {}) {
       const night = modePref.get() === 'night'
       ctx.fillStyle = '#0b0716'; ctx.fillRect(camX, camY, vw, vh)
       ctx.drawImage(staticLayer, 0, 0)
+      // 四館的玻璃拉門（人靠近就打開）與地墊箭頭：畫在夜色之前，晚上一樣被門口的燈照亮
+      drawDoors(ctx, still ? 0 : now, s, still)
       if (night) renderNight(ctx, still ? 0 : now, W * T, H * T)
       const dt = Math.min(100, now - lastT); lastT = now
       if (!still) updateActors(actors, dt, s, now)
@@ -221,12 +227,6 @@ export function Town({ onQuick }: { onQuick?: () => void } = {}) {
       renderLights(ctx, still ? 0 : now, night)
       // 屋頂的貓
       ctx.drawImage(spriteCanvas(`cat${Math.floor(now / 500) % 2}`, () => catGrid(Math.floor(now / 500) % 2)), CAT.x * T + 3, CAT.y * T + 4)
-      // 門口提示框
-      for (const b of BUILDINGS) {
-        const on = s.x === b.door.x && s.y === b.door.y
-        ctx.fillStyle = on ? 'rgba(255,214,0,.55)' : `rgba(255,255,255,${0.12 + 0.08 * Math.sin(now / 300)})`
-        ctx.fillRect(b.door.x * T + 2, b.door.y * T + 12, 12, 2)
-      }
       // 人偶
       const step = s.moving ? (k < 0.5 ? 1 : 0) + (s.frame % 2) * 2 : 0
       const pl = spriteCanvas(`p-${s.dir}-${step % 2}`, () => playerGrid(s.dir, step % 2))
@@ -247,7 +247,7 @@ export function Town({ onQuick }: { onQuick?: () => void } = {}) {
       // 狀態同步到畫面（只在改變時）
       if (!s.moving) {
         const place = placeName(s.x, s.y)
-        if (place !== lastPlace) { lastPlace = place; setHere(place) }
+        if (place !== lastPlace) { lastPlace = place; setHere(place); if (districtAt(s.x, s.y) === 'kaiju') warmKaiju() }
         const door = doorAt(s.x, s.y)?.id ?? null
         if (door !== lastDoor) { lastDoor = door; setAtDoor(door) }
         const np = adjacentProp(s.x, s.y) ?? (Math.abs(s.x - CAT.near.x) + Math.abs(s.y - CAT.near.y) <= 1 ? ({ id: 'cat', kind: 'sign', x: CAT.x, y: CAT.y, w: 1, h: 1, solid: true, say: CAT.say, egg: CAT.egg } as Prop) : null)
@@ -285,11 +285,16 @@ export function Town({ onQuick }: { onQuick?: () => void } = {}) {
         <div className="town-overlay" style={{ width: W * T * view.scale, height: H * T * view.scale }}>
           {BUILDINGS.map((b) => (
             <button key={b.id} type="button" className={`town-bldg bldg-${b.id}`} style={{ left: b.x * T * view.scale, top: b.y * T * view.scale, width: b.w * T * view.scale, height: b.h * T * view.scale }}
-              onClick={() => walkTo(b.door.x, b.door.y - 1)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); enter(b.id) } }}
+              onPointerEnter={b.id === 'kaiju' ? warmKaiju : undefined} onFocus={b.id === 'kaiju' ? warmKaiju : undefined}
+              onClick={() => { if (b.id === 'kaiju') warmKaiju(); walkTo(b.door.x, b.door.y - 1) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); enter(b.id) } }}
               aria-label={`${HALL_INFO[b.id].name}・${HALL_INFO[b.id].place}：${HALL_INFO[b.id].desc}。按下前往`}>
               <span className="town-sign"><b>{HALL_INFO[b.id].name}</b><small>{HALL_INFO[b.id].en}</small></span>
             </button>
           ))}
+          {/* 門口上方的「入口」牌：用網站的像素字，手機也看得清楚；點擊會穿透到下面的建築按鈕 */}
+          {BUILDINGS.map((b) => { const d = doorBox(b); return (
+            <span key={`door-${b.id}`} className={`town-door bldg-${b.id}`} aria-hidden style={{ left: d.cx * view.scale, top: (d.top - DOOR_TAG_LIFT[b.id]) * view.scale }}>入口</span>
+          ) })}
         </div>
 
         <div className="town-hud">

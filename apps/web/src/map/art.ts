@@ -1,4 +1,5 @@
 // 首頁地圖：四棟主題館、各街區的大型建物、靜態圖層合成、會動的東西（火、煙、霓虹、號誌、8-bit 怪獸）、夜間光照
+import type { Hall } from '@ptt/shared'
 import { rng } from '../pixel/grid'
 import { box, ground, hline, OUT, prop, px, r, text3, vline, type Ctx, type Mode } from './paint'
 import { BUILDINGS, CAT, H, PROPS, T, W, type Building, type Prop } from './town'
@@ -40,9 +41,8 @@ function kaijuHall(g: Ctx, b: Building) {
   for (const [a, bb, c, d] of [[hx + 10, hy + 8, hx + 4, hy - 2], [hx + 30, hy + 2, hx + 32, hy - 8], [hx + 50, hy + 9, hx + 58, hy + 2]]) { g.beginPath(); g.moveTo(a, bb); g.lineTo(c, d); g.stroke() }
   box(g, x + 6, fy + 8, 11, 34, '#d8c6a0'); g.fillStyle = '#2a1a10'; g.font = '9px "DotGothic16", monospace'; g.textAlign = 'center'; g.textBaseline = 'top'; ['怪', '獸', '館'].forEach((ch, i) => g.fillText(ch, x + 11.5, fy + 10 + i * 10))
   const ay = y + h - 26
-  for (let c = 0; c < 7; c++) { const ax = x + 6 + c * 31; if (Math.abs(ax + 12 - (b.door.x * T + 8)) < 20) continue; r(g, ax, ay, 24, 26, OUT); r(g, ax + 1, ay + 6, 22, 20, '#120c0a'); g.fillStyle = OUT; g.beginPath(); g.arc(ax + 12, ay + 7, 11, Math.PI, 0); g.fill(); g.fillStyle = '#120c0a'; g.beginPath(); g.arc(ax + 12, ay + 7, 10, Math.PI, 0); g.fill() }
-  const dx = b.door.x * T - 8
-  r(g, dx - 2, y + h - 30, 36, 30, OUT); r(g, dx, y + h - 28, 32, 28, '#2a1810'); vline(g, dx + 15, y + h - 28, 28, OUT); r(g, dx - 4, y + h - 34, 40, 6, OUT); r(g, dx - 3, y + h - 33, 38, 4, '#a8361f'); text3(g, 'OPEN', dx + 8, y + h - 33, '#f1e6c8')
+  for (let c = 0; c < 7; c++) { const ax = x + 6 + c * 31; if (Math.abs(ax + 12 - (b.door.x * T + 8)) < 30) continue; r(g, ax, ay, 24, 26, OUT); r(g, ax + 1, ay + 6, 22, 20, '#120c0a'); g.fillStyle = OUT; g.beginPath(); g.arc(ax + 12, ay + 7, 11, Math.PI, 0); g.fill(); g.fillStyle = '#120c0a'; g.beginPath(); g.arc(ax + 12, ay + 7, 10, Math.PI, 0); g.fill() }
+  entrance(g, b)
 }
 
 /* ------------------------------------------------------------ 機甲館：格納庫 */
@@ -62,8 +62,7 @@ function mechaHall(g: Ctx, b: Building) {
   box(g, mx, my, 28, 22, '#e9ecef', '#ffffff', '#b9c4d0'); r(g, mx + 4, my + 8, 20, 4, '#0d1b24'); r(g, mx + 6, my + 9, 16, 2, '#38f8dc'); r(g, mx + 12, my - 8, 4, 9, '#f97316'); r(g, mx - 6, my + 6, 7, 12, OUT); r(g, mx + 27, my + 6, 7, 12, OUT)
   box(g, x + 8, y + 62, 24, 12, '#101820'); text3(g, 'H-07', x + 11, y + 65, '#38f8dc')
   box(g, x + w - 32, y + 62, 24, 12, '#101820'); text3(g, 'BAY', x + w - 27, y + 65, '#facc15')
-  const dx = b.door.x * T - 8
-  r(g, dx - 2, y + h - 18, 36, 18, OUT); r(g, dx, y + h - 16, 32, 16, '#1b2330'); for (let i = 0; i < 32; i += 8) { r(g, dx + i, y + h - 20, 4, 3, '#facc15'); r(g, dx + i + 4, y + h - 20, 4, 3, '#111') }
+  entrance(g, b)
 }
 
 /* ------------------------------------------------------------ 太空館：天文台 */
@@ -80,9 +79,7 @@ function spaceHall(g: Ctx, b: Building) {
   box(g, x, y + 48, w, h - 48, '#1f2550', '#2b3466')
   for (let c = 0; c < 8; c++) { const wx = x + 10 + c * 27; box(g, wx, y + 66, 16, 16, '#0d1030'); r(g, wx + 2, y + 68, 12, 12, c % 3 ? '#11183a' : '#4ff0e0') }
   box(g, x + 8, y + 52, 58, 10, '#0b0a20'); text3(g, 'ORBIT', x + 12, y + 54, '#4ff0e0'); text3(g, 'STN', x + 38, y + 54, '#ff4fa3')
-  const dx = b.door.x * T - 8
-  r(g, dx - 2, y + h - 30, 36, 30, OUT); r(g, dx, y + h - 28, 32, 28, '#0b0f2a'); g.fillStyle = OUT; g.beginPath(); g.arc(dx + 16, y + h - 28, 16, Math.PI, 0); g.fill(); g.fillStyle = '#0b0f2a'; g.beginPath(); g.arc(dx + 16, y + h - 28, 14, Math.PI, 0); g.fill()
-  vline(g, dx + 15, y + h - 40, 40, '#4ff0e0')
+  entrance(g, b)
 }
 
 /* ------------------------------------------------------------ 扭蛋館：巨大扭蛋機 */
@@ -102,8 +99,191 @@ function gachaHall(g: Ctx, b: Building) {
   for (let i = 0; i < w; i += 16) { g.fillStyle = OUT; g.beginPath(); g.arc(x + i + 8, y + 67, 8, 0, Math.PI); g.fill(); g.fillStyle = i % 32 ? '#ff8fc8' : '#fff2f8'; g.beginPath(); g.arc(x + i + 8, y + 67, 7, 0, Math.PI); g.fill() }
   g.fillStyle = OUT; g.beginPath(); g.arc(x + 30, y + 104, 14, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x + 30, y + 104, 12, 0, Math.PI * 2); g.fill(); r(g, x + 20, y + 102, 20, 4, OUT)
   box(g, x + w - 54, y + 90, 38, 26, '#7a2a55'); r(g, x + w - 48, y + 96, 26, 14, '#3a1028')
-  const dx = b.door.x * T - 8
-  r(g, dx - 2, y + h - 30, 36, 30, OUT); r(g, dx, y + h - 28, 32, 28, '#5a1d3e'); r(g, dx + 2, y + h - 26, 12, 24, 'rgba(255,214,233,.25)')
+  entrance(g, b)
+}
+
+/* ------------------------------------------------------------ 主題館入口：每館照自己的風格畫，但都有「亮著燈的門洞＋門口地墊＋往裡指的箭頭」，
+   門板由 drawDoors 每格畫，人走到門口 2 格內就打開；遠遠看也知道「這裡可以進去」
+   怪獸館：老戲院門口（拱門、跑馬燈招牌、木門、紅地毯），畫在舊照片調色之前，跟整區一樣是褐色調
+   機甲館：格納庫人員門（黃黑警示框、ENTRY 牌、警示燈、鐵捲門、地上的警示標線）
+   太空館：太空站氣閘門（膠囊形金屬框、青色燈條、滑開的金屬門、降落板）
+   扭蛋館：糖果店門（圓拱白框、粉白雨遮、玻璃門、粉紅地墊） */
+/** 門洞的位置：寬 32、高 30，底邊貼齊建築底線，水平置中在門口那一格 */
+export const doorBox = (b: Building) => { const cx = b.door.x * T + 8, by = (b.y + b.h) * T; return { cx, by, L: cx - 16, top: by - 30 } }
+/** 「入口」牌（網頁上的字牌）要放在招牌上方多高：每館的招牌高度不同，牌子的小三角剛好指到招牌 */
+export const DOOR_TAG_LIFT: Record<Hall, number> = { kaiju: 20, mecha: 17, space: 15, gacha: 16 }
+const TOYS = ['#ff4fa3', '#4ff0e0', '#ffd23f', '#7cf29c', '#c084fc', '#ff8a3d']
+/** 店內：亮燈的後牆、兩層貨架上的玩具、地板（門打開後看得到） */
+function lobby(g: Ctx, b: Building, light: string, tint: string, shelf: string) {
+  const { by, L, top } = doorBox(b)
+  const gr = g.createLinearGradient(0, top, 0, by); gr.addColorStop(0, light); gr.addColorStop(1, tint)
+  g.fillStyle = gr; g.fillRect(L, top, 32, 30)
+  const rand = rng(b.door.x * 7 + b.door.y)
+  for (const sy of [top + 12, top + 21]) {
+    r(g, L + 2, sy, 28, 2, shelf)
+    for (let tx = L + 3; tx < L + 28; tx += 4 + Math.floor(rand() * 2)) { const hh = 3 + Math.floor(rand() * 3); r(g, tx, sy - hh, 3, hh, TOYS[Math.floor(rand() * TOYS.length)]) }
+  }
+  r(g, L, by - 5, 32, 5, 'rgba(255,255,255,.3)')
+}
+/** 門口地上的燈光 */
+function spill(g: Ctx, b: Building, rgba: string) {
+  const { by, L } = doorBox(b)
+  g.fillStyle = rgba; g.beginPath(); g.moveTo(L, by); g.lineTo(L + 32, by); g.lineTo(L + 42, by + 20); g.lineTo(L - 10, by + 20); g.closePath(); g.fill()
+}
+function archPath(g: Ctx, cx: number, top: number, by: number, half: number) {
+  g.beginPath(); g.moveTo(cx - half, by); g.lineTo(cx - half, top + half); g.arc(cx, top + half, half, Math.PI, 0); g.lineTo(cx + half, by); g.closePath()
+}
+function roundRectPath(g: Ctx, x: number, y: number, w: number, h: number, rr: number) {
+  g.beginPath(); g.moveTo(x + rr, y); g.lineTo(x + w - rr, y); g.arcTo(x + w, y, x + w, y + rr, rr); g.lineTo(x + w, y + h); g.lineTo(x, y + h); g.lineTo(x, y + rr); g.arcTo(x, y, x + rr, y, rr); g.closePath()
+}
+
+function kaijuEntrance(g: Ctx, b: Building) {
+  const { cx, by, L, top } = doorBox(b)
+  spill(g, b, 'rgba(255,226,160,.34)')
+  // 紅地毯（門口那一格）
+  r(g, cx - 10, by, 20, 15, OUT); r(g, cx - 9, by, 18, 14, '#9c2a1c'); r(g, cx - 9, by, 1, 14, '#d8b25a'); r(g, cx + 8, by, 1, 14, '#d8b25a')
+  // 石砌拱門框＋拱心石
+  g.fillStyle = OUT; archPath(g, cx, top - 4, by, 21); g.fill()
+  g.fillStyle = '#d8c6a0'; archPath(g, cx, top - 3, by, 20); g.fill()
+  for (let i = 0; i < 7; i++) { const a = Math.PI + (i + 0.5) * (Math.PI / 7); g.strokeStyle = '#a89070'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx + Math.cos(a) * 16, top + 17 + Math.sin(a) * 16); g.lineTo(cx + Math.cos(a) * 20, top + 17 + Math.sin(a) * 20); g.stroke() }
+  r(g, cx - 3, top - 4, 6, 6, OUT); r(g, cx - 2, top - 3, 4, 4, '#efe2c2')
+  // 店內（暖黃燈的戲院大廳）
+  g.save(); archPath(g, cx, top, by, 16); g.clip(); lobby(g, b, '#fff1c8', '#e0a050', 'rgba(70,40,20,.5)'); g.restore()
+  g.strokeStyle = OUT; g.lineWidth = 1; archPath(g, cx, top - 0.5, by, 16.5); g.stroke()
+  // 跑馬燈招牌（燈泡由 drawDoors 一顆顆輪流亮）
+  r(g, cx - 23, top - 17, 46, 12, OUT); r(g, cx - 22, top - 16, 44, 10, '#3a2418'); text3(g, 'OPEN', cx - 8, top - 13, '#f6e3b4')
+  r(g, cx - 20, top - 5, 2, 3, OUT); r(g, cx + 18, top - 5, 2, 3, OUT)
+}
+function mechaEntrance(g: Ctx, b: Building) {
+  const { cx, by, L, top } = doorBox(b)
+  spill(g, b, 'rgba(226,244,255,.3)')
+  // 地上的警示標線（黃黑框＋深色底）
+  r(g, cx - 12, by + 1, 24, 13, OUT); for (let i = 0; i < 24; i += 4) { r(g, cx - 12 + i, by + 1, 2, 13, '#facc15') } r(g, cx - 10, by + 3, 20, 9, '#2a3140')
+  // 黃黑斜紋警示框
+  r(g, L - 6, top - 6, 44, by - top + 6, OUT)
+  g.save(); g.beginPath(); g.rect(L - 5, top - 5, 42, by - top + 5); g.rect(L - 1, top - 1, 34, 31); g.clip('evenodd')
+  r(g, L - 5, top - 5, 42, by - top + 5, '#facc15'); g.fillStyle = '#15171c'
+  for (let k = -40; k < 60; k += 8) { g.beginPath(); g.moveTo(L - 5 + k, by); g.lineTo(L - 5 + k + 4, by); g.lineTo(L - 5 + k + 4 + 36, top - 5); g.lineTo(L - 5 + k + 36, top - 5); g.fill() }
+  g.restore()
+  r(g, L - 1, top - 1, 34, 31, OUT)
+  lobby(g, b, '#f2fbff', '#8fc8ec', 'rgba(30,40,60,.45)')
+  // ENTRY 牌（兩端的警示燈由 drawDoors 畫：平常琥珀色閃、人靠近變綠）
+  r(g, cx - 15, top - 15, 30, 9, OUT); r(g, cx - 14, top - 14, 28, 7, '#101820'); text3(g, 'ENTRY', cx - 10, top - 13, '#facc15')
+}
+function spaceEntrance(g: Ctx, b: Building) {
+  const { cx, by, L, top } = doorBox(b)
+  spill(g, b, 'rgba(190,250,255,.28)')
+  // 降落板：深藍金屬板＋青色圈
+  r(g, cx - 12, by + 1, 24, 13, OUT); r(g, cx - 11, by + 2, 22, 11, '#1e2550'); g.strokeStyle = '#3c4a8a'; g.lineWidth = 1; g.beginPath(); g.ellipse(cx, by + 7.5, 9, 4.5, 0, 0, Math.PI * 2); g.stroke()
+  // 膠囊形金屬框
+  g.fillStyle = OUT; roundRectPath(g, L - 6, top - 7, 44, by - top + 7, 13); g.fill()
+  g.fillStyle = '#c9d2e8'; roundRectPath(g, L - 5, top - 6, 42, by - top + 6, 12); g.fill()
+  g.fillStyle = '#e8eefc'; roundRectPath(g, L - 5, top - 6, 20, by - top + 6, 12); g.fill()
+  for (let yy = top + 4; yy < by; yy += 6) { r(g, L - 4, yy, 2, 1, '#8f9bc2'); r(g, L + 34, yy, 2, 1, '#8f9bc2') }
+  // 門洞（圓角）＋青色燈條
+  g.fillStyle = OUT; roundRectPath(g, L - 1, top - 1, 34, 31, 9); g.fill()
+  g.save(); roundRectPath(g, L, top, 32, 30, 8); g.clip(); lobby(g, b, '#effeff', '#7be9fb', 'rgba(20,30,70,.45)'); g.restore()
+  g.strokeStyle = '#4ff0e0'; g.lineWidth = 1; roundRectPath(g, L - 2.5, top - 2.5, 37, 32.5, 10); g.stroke()
+  // 頂上的小顯示板
+  r(g, cx - 9, top - 13, 18, 8, OUT); r(g, cx - 8, top - 12, 16, 6, '#0b0a20'); text3(g, 'OPEN', cx - 7, top - 11, '#4ff0e0')
+}
+function gachaEntrance(g: Ctx, b: Building) {
+  const { cx, by, L, top } = doorBox(b)
+  spill(g, b, 'rgba(255,236,246,.36)')
+  // 粉紅地墊
+  g.fillStyle = OUT; roundRectPath(g, cx - 12, by + 2, 24, 12, 4); g.fill(); g.fillStyle = '#e0418f'; roundRectPath(g, cx - 11, by + 3, 22, 10, 3); g.fill()
+  // 圓拱白框（粉紅點點）
+  g.fillStyle = OUT; archPath(g, cx, top - 5, by, 21); g.fill()
+  g.fillStyle = '#fff2f8'; archPath(g, cx, top - 4, by, 20); g.fill()
+  for (const [dx, dy] of [[-18, 6], [-18, 14], [-18, 22], [17, 6], [17, 14], [17, 22], [-12, -1], [11, -1], [-1, -4]]) r(g, cx + dx, top + dy, 2, 2, '#ff8fc8')
+  g.save(); archPath(g, cx, top, by, 16); g.clip(); lobby(g, b, '#fff7fb', '#ffa6d1', 'rgba(120,30,70,.35)'); g.restore()
+  g.strokeStyle = OUT; g.lineWidth = 1; archPath(g, cx, top - 0.5, by, 16.5); g.stroke()
+  // 小雨遮：跟整棟一樣的粉白波浪
+  const cy = top - 13
+  r(g, L - 9, cy - 1, 50, 7, OUT)
+  for (let i = 0; i < 48; i += 6) r(g, L - 8 + i, cy, 6, 5, (i / 6) % 2 ? '#fff2f8' : '#ff5fa8')
+  for (let i = 0; i < 48; i += 6) { g.fillStyle = OUT; g.beginPath(); g.arc(L - 5 + i, cy + 5, 3.5, 0, Math.PI); g.fill(); g.fillStyle = (i / 6) % 2 ? '#fff2f8' : '#ff5fa8'; g.beginPath(); g.arc(L - 5 + i, cy + 5, 2.5, 0, Math.PI); g.fill() }
+}
+const ENTRANCE: Record<Hall, (g: Ctx, b: Building) => void> = { kaiju: kaijuEntrance, mecha: mechaEntrance, space: spaceEntrance, gacha: gachaEntrance }
+function entrance(g: Ctx, b: Building) { ENTRANCE[b.id](g, b) }
+
+/** 門板與地墊箭頭（每格畫）：人在門口 2 格內門就打開；地墊上的兩個箭頭由下往上輪流亮，像在說「往裡面走」 */
+const OPENNESS: Partial<Record<Hall, number>> = {}
+const ARROW: Record<Hall, [string, string]> = { kaiju: ['#f0dcae', 'rgba(240,220,174,.3)'], mecha: ['#facc15', 'rgba(250,204,21,.25)'], space: ['#4ff0e0', 'rgba(79,240,224,.25)'], gacha: ['#ffffff', 'rgba(255,255,255,.35)'] }
+export function drawDoors(ctx: Ctx, t: number, pl: { x: number; y: number }, still = false) {
+  for (const b of BUILDINGS) {
+    const { cx, by, L, top } = doorBox(b)
+    const d = Math.abs(pl.x - b.door.x) + Math.abs(pl.y - b.door.y)
+    const want = d <= 2 ? 1 : 0, cur = OPENNESS[b.id] ?? 0
+    const open = still ? want : cur + Math.sign(want - cur) * Math.min(Math.abs(want - cur), 0.14)
+    OPENNESS[b.id] = open
+    ctx.save()
+    if (b.id === 'kaiju') {
+      // 木門往外推開（越開越窄、越暗）；門上的小窗透出暖光
+      archPath(ctx, cx, top, by, 16); ctx.clip()
+      for (const side of [-1, 1]) {
+        const w = Math.max(2, Math.round(16 * (1 - open * 0.82))), x0 = side < 0 ? L : L + 32 - w
+        ctx.fillStyle = open > 0.5 ? '#3a2c20' : '#5a4632'; ctx.fillRect(x0, top, w, 30)
+        ctx.fillStyle = '#2a1f16'; ctx.fillRect(side < 0 ? x0 + w - 1 : x0, top, 1, 30); ctx.fillRect(x0, top + 20, w, 1)
+        if (w > 8) { ctx.fillStyle = '#e8d2a0'; ctx.fillRect(x0 + Math.round(w / 2) - 3, top + 9, 6, 7); ctx.fillStyle = '#2a1f16'; ctx.fillRect(x0 + Math.round(w / 2), top + 9, 1, 7) }
+        if (w > 8) { ctx.fillStyle = '#c8a860'; ctx.fillRect(side < 0 ? x0 + w - 3 : x0 + 2, top + 17, 1, 3) }
+      }
+      ctx.restore(); ctx.save()
+      // 跑馬燈：招牌外框一圈燈泡輪流亮
+      const bulbs: [number, number][] = []
+      for (let x = cx - 22; x <= cx + 21; x += 4) bulbs.push([x, top - 18])
+      for (let x = cx + 21; x >= cx - 22; x -= 4) bulbs.push([x, top - 6])
+      const ph = still ? 0 : Math.floor(t / 160)
+      bulbs.forEach(([x, y], i) => { ctx.fillStyle = still || (i + ph) % 3 ? '#fff3c4' : '#8a6a40'; ctx.fillRect(x, y, 2, 2) })
+    } else if (b.id === 'mecha') {
+      // 鐵捲門往上捲
+      const hgt = Math.round(30 * (1 - open))
+      if (hgt > 0) {
+        ctx.beginPath(); ctx.rect(L, top, 32, 30); ctx.clip()
+        for (let y = top; y < top + hgt; y += 3) { ctx.fillStyle = '#7d8696'; ctx.fillRect(L, y, 32, 2); ctx.fillStyle = '#4b5563'; ctx.fillRect(L, y + 2, 32, 1) }
+        ctx.fillStyle = '#2a303c'; ctx.fillRect(L, top + hgt - 3, 32, 3); ctx.fillStyle = '#facc15'; ctx.fillRect(cx - 3, top + hgt - 2, 6, 1)
+      }
+      ctx.restore(); ctx.save()
+      // ENTRY 牌兩端的警示燈：門關著琥珀色閃、門開了亮綠燈
+      const blink = still || Math.floor(t / 400) % 2 === 0
+      const c = open > 0.5 ? '#4ade80' : blink ? '#fbbf24' : '#7c5a10'
+      for (const x of [cx - 20, cx + 17]) { ctx.fillStyle = OUT; ctx.fillRect(x - 1, top - 15, 5, 6); ctx.fillStyle = c; ctx.fillRect(x, top - 14, 3, 4) }
+    } else if (b.id === 'space') {
+      // 氣閘門：兩片金屬門往兩側滑開，中間一條青色縫
+      const off = Math.round(open * 15)
+      roundRectPath(ctx, L, top, 32, 30, 8); ctx.clip()
+      for (const side of [-1, 1]) {
+        const x0 = side < 0 ? L - off : L + 16 + off
+        ctx.fillStyle = '#9aa6cc'; ctx.fillRect(x0, top, 16, 30)
+        ctx.fillStyle = '#c9d2e8'; ctx.fillRect(x0, top, 16, 2); ctx.fillRect(x0, top + 14, 16, 2)
+        ctx.fillStyle = '#6f7aa8'; ctx.fillRect(x0, by - 2, 16, 2)
+        ctx.fillStyle = '#4ff0e0'; ctx.fillRect(side < 0 ? x0 + 15 : x0, top, 1, 30)
+        ctx.fillStyle = '#ff4fa3'; ctx.fillRect(side < 0 ? x0 + 10 : x0 + 4, top + 7, 2, 2)
+      }
+    } else {
+      // 糖果店的玻璃門：兩片往兩側滑開
+      const off = Math.round(open * 14)
+      archPath(ctx, cx, top, by, 16); ctx.clip()
+      for (const side of [-1, 1]) {
+        const x0 = side < 0 ? L - off : L + 16 + off
+        ctx.fillStyle = 'rgba(255,236,246,.32)'; ctx.fillRect(x0 + 2, top + 2, 12, 26)
+        ctx.fillStyle = 'rgba(255,255,255,.6)'; for (let k = 0; k < 6; k++) { ctx.fillRect(x0 + 4 + k, top + 11 - k, 1, 1); ctx.fillRect(x0 + 6 + k, top + 17 - k, 1, 1) }
+        ctx.fillStyle = '#d48aae'; ctx.fillRect(x0, by - 2, 16, 2); ctx.fillRect(x0, top, 2, 30); ctx.fillRect(x0 + 14, top, 2, 30)
+        ctx.fillStyle = '#ff5fa8'; ctx.fillRect(side < 0 ? x0 + 11 : x0 + 4, top + 15, 1, 4)
+      }
+    }
+    ctx.restore()
+    // 地墊箭頭：人站上去整塊亮黃
+    const on = d === 0
+    if (on) { ctx.fillStyle = 'rgba(255,214,0,.5)'; ctx.fillRect(cx - 10, by + 2, 20, 11) }
+    const ph = still ? 1 : (t / 450) % 2
+    for (let i = 0; i < 2; i++) {
+      const lit = still || on || Math.floor(ph) === i
+      ctx.fillStyle = lit ? (on ? OUT : ARROW[b.id][0]) : ARROW[b.id][1]
+      const ay = by + 4 + (1 - i) * 4
+      ctx.fillRect(cx - 1, ay, 2, 1); ctx.fillRect(cx - 3, ay + 1, 2, 1); ctx.fillRect(cx + 1, ay + 1, 2, 1); ctx.fillRect(cx - 5, ay + 2, 2, 1); ctx.fillRect(cx + 3, ay + 2, 2, 1)
+    }
+  }
 }
 
 /* ------------------------------------------------------------ 怪獸區的大型廢墟 */

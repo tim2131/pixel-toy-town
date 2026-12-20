@@ -10,6 +10,7 @@ import { sfx } from '../lib/sound'
 import { usePico } from './Pico'
 import { picoUrl } from '../pixel/sprites'
 import { Px } from '../pixel/icons'
+import { warmOnKaijuLinks } from '../lib/warm'
 
 /** 目前所在的主題館（決定整站配色）；主題館頁、商品頁、一番賞頁會設定 */
 const ThemeCtx = createContext<(h: Hall | null) => void>(() => {})
@@ -65,6 +66,8 @@ export function Layout() {
 
   // 未登入時，購物袋顯示瀏覽器裡暫存的件數
   useEffect(() => { if (!me) setCart(guestCart.count()) }, [me, setCart])
+  // 滑到任何「怪獸館」連結就先暖身（下載館頁程式與開場影格），第一次進館不用等
+  useEffect(() => warmOnKaijuLinks(), [])
   useEffect(() => { setMenu(false); setSearchOpen(false) }, [loc.pathname])
 
   return (

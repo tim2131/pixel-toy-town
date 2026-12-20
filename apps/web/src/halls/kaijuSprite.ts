@@ -53,15 +53,39 @@ type Seq = { kind: KaijuAnim; n: number; name: (i: number) => string; blobs: Pro
 const seqs: Partial<Record<KaijuAnim, Seq>> = {}
 const AHEAD = 24
 let decoding = 0
+/** 壓縮檔快取：同一個檔只下載一次（首頁先預抓的、開場與主畫面要用的都從這裡拿），解碼後的點陣圖才會釋放 */
+const BLOBS = new Map<string, Promise<Blob>>()
+function getBlob(name: string, low = false): Promise<Blob> {
+  let p = BLOBS.get(name)
+  if (!p) {
+    p = fetch(BASE + name, low ? ({ priority: 'low' } as RequestInit) : undefined).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+    p.catch(() => BLOBS.delete(name))
+    BLOBS.set(name, p)
+  }
+  return p
+}
+/**
+ * 開場動畫播放中先不要解碼：解碼（縮圖、配記憶體、上傳顯示卡）跟開場搶資源，第一次進館會卡一下。
+ * 開場一開始播就暫停，收尾（粉塵散開）時再繼續；已經排隊的照順序等。
+ */
+let hold = false
+let unhold: Promise<void> = Promise.resolve()
+let release = () => {}
+export function holdKaijuDecode(on: boolean) {
+  if (on === hold) return
+  hold = on
+  if (on) unhold = new Promise<void>((r) => { release = r })
+  else release()
+}
 function makeSeq(kind: KaijuAnim, name: (i: number) => string, n: number, w: number, h: number, scale: number, keepAll: boolean): Seq {
-  const blobs = Array.from({ length: n }, (_, i) => fetch(BASE + name(i)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))))
+  const blobs = Array.from({ length: n }, (_, i) => getBlob(name(i)))
   blobs.forEach((b) => b.catch(() => {}))
   return { kind, n, name, blobs, bm: Array(n).fill(null), busy: new Set(), w, h, scale, keepAll }
 }
 /** 解一張 */
 async function decodeOne(q: Seq, i: number) {
   q.busy.add(i); decoding++
-  try { q.bm[i] = await decode(q.blobs[i], BASE + q.name(i), q.w, q.h, q.scale) } catch { /* 解不開就留空，畫的時候用前一張 */ } finally { q.busy.delete(i); decoding-- }
+  try { if (hold) await unhold; q.bm[i] = await decode(q.blobs[i], BASE + q.name(i), q.w, q.h, q.scale) } catch { /* 解不開就留空，畫的時候用前一張 */ } finally { q.busy.delete(i); decoding-- }
 }
 /** 邊播邊解：同時最多 3 張在解，避免一口氣塞爆 */
 function want(q: Seq, i: number) {
@@ -127,7 +151,7 @@ async function decode(get: Promise<Blob>, src: string, w: number, h: number, sca
  */
 async function loadSeq(name: (i: number) => string, n: number, w: number, h: number, scale: number, conc = 3) {
   const bitmap = typeof createImageBitmap === 'function'
-  const gets = Array.from({ length: n }, (_, i) => (bitmap ? fetch(BASE + name(i)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))) : Promise.resolve(new Blob())))
+  const gets = Array.from({ length: n }, (_, i) => (bitmap ? getBlob(name(i)) : Promise.resolve(new Blob())))
   gets.forEach((g) => g.catch(() => {}))
   const r: (Frame | null)[] = Array(n).fill(null)
   let next = 0
@@ -167,21 +191,49 @@ export function releaseKaijuTail() {
   for (const f of tailT) if (f && 'close' in f) f.close()
   tailT.length = 0; tailSet = null
 }
-/** 第一次進到怪獸館時才開始下載（不擋首屏）：開場掃尾 → 咆哮（整段解好）→ 主畫面循環（先解開頭幾張，其餘邊播邊解） */
+let roarP: Promise<void> | null = null
+/** 咆哮整段（網頁從粉塵裡露出來時巨獸正在咆哮）：跟開場掃尾同時下載、解碼，開場等這兩段都好了才開始播 */
+export function loadKaijuRoar(): Promise<void> {
+  if (typeof Image === 'undefined') return Promise.resolve()
+  return (roarP ??= getManifest().then(async (m) => {
+    if (!m) return
+    const roar = (seqs.roar ??= makeSeq('roar', (i) => `roar_${pad(i)}.webp`, m.n.roar, m.w, m.h, heroScale(m), true))
+    await prefetch(roar, 0, m.n.roar)
+    roarOk = roar.bm.every((f) => f)
+  }).catch(() => {}))
+}
+/** 第一次進到怪獸館時才開始下載（不擋首屏）：開場掃尾＋咆哮（整段解好）→ 主畫面循環（先解開頭幾張，其餘邊播邊解；開場播放中暫停） */
 export function loadKaijuSprite() {
   if (started || typeof Image === 'undefined') return
   started = true
-  void loadKaijuTail().then(async () => {
+  void Promise.all([loadKaijuTail(), loadKaijuRoar()]).then(async () => {
     const m = await getManifest()
     if (!m) return
-    const sc = heroScale(m)
-    const roar = (seqs.roar = makeSeq('roar', (i) => `roar_${pad(i)}.webp`, m.n.roar, m.w, m.h, sc, true))
-    await prefetch(roar, 0, m.n.roar)
-    roarOk = roar.bm.every((f) => f)
-    const hero = (seqs.hero = makeSeq('hero', (i) => `hero_${pad(i, 3)}.webp`, m.n.hero, m.w, m.h, sc, false))
+    // 開場這時候正要開始播：主畫面的 144 張連下載都等收尾再開始（一百多個請求同時回來也會讓開場頓一下）
+    await sleep(0)
+    if (hold) await unhold
+    const hero = (seqs.hero = makeSeq('hero', (i) => `hero_${pad(i, 3)}.webp`, m.n.hero, m.w, m.h, heroScale(m), false))
     await prefetch(hero, 0, AHEAD)
     heroOk = hero.bm.slice(0, AHEAD).some((f) => f)
   }).catch(() => {}).finally(() => { settled = true })
+}
+let pre = false
+/**
+ * 還在首頁、看起來快要進怪獸館的時候（走進怪獸區、滑鼠移到怪獸館、電腦網路順時閒置幾秒），
+ * 先把開場要用的檔案抓下來（只下載、不解碼，約 2.5MB）：第一次進館就不用等網路。省流量模式不抓
+ */
+export function prefetchKaijuFiles() {
+  if (pre || typeof window === 'undefined') return
+  const c = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  if (c?.saveData) return
+  pre = true
+  void getManifest().then((m) => {
+    if (!m) return
+    const portrait = window.innerHeight > window.innerWidth * 1.15
+    const set = portrait && m.tailP ? m.tailP : m.tail
+    if (set) { const tag = set === m.tailP ? 'tp' : 'tt'; for (let i = set.first; i < set.end; i++) void getBlob(`${tag}_${pad(i, 3)}.webp`, true).catch(() => {}) }
+    for (let i = 0; i < m.n.roar; i++) void getBlob(`roar_${pad(i)}.webp`, true).catch(() => {})
+  })
 }
 let settled = false
 /** 影格下載已經結束（成功或失敗）：失敗時才退回程式畫的巨獸；還在下載時什麼都不畫（不白算、也不會先閃一隻不一樣的） */

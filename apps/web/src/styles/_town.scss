@@ -47,3 +47,19 @@
 
 // 首頁還沒按「直接進館」時只有滿版遊戲：頁尾藏起來，整頁不會多出捲軸
 body.home-game { .foot { display: none; } .town { border-bottom: 0; } }
+
+// 四館門口的「入口」牌：每館照自己的風格（怪獸館舊紙招牌、機甲館警示牌、太空館青色螢幕、扭蛋館糖果膠囊），
+// 下面有一個指向門的小三角，輕輕上下跳（減少動態時不動）
+.town-door { --tb: var(--c); --tf: #1a1030; --tl: var(--ink);
+  position: absolute; transform: translate(-50%, -100%); padding: 1px 10px 0; pointer-events: none; white-space: nowrap;
+  background: var(--tb); color: var(--tf); border: 2px solid var(--tl); box-shadow: 2px 2px 0 var(--tl);
+  font-family: var(--f-dot); font-size: 15px; line-height: 20px; letter-spacing: .12em; animation: door-bob 1.2s steps(2) infinite;
+  &::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--tl); border-bottom: 0; }
+  &::before { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -4px; margin-top: -1px; border: 4px solid transparent; border-top-color: var(--tb); border-bottom: 0; z-index: 1; }
+  @media (max-width: 767px) { font-size: 12px; line-height: 16px; padding: 0 6px; }
+  &.bldg-kaiju { --tb: #efe3c6; --tf: #3a2a1c; --tl: #3a2a1c; }
+  &.bldg-mecha { --tb: #facc15; --tf: #111318; --tl: #111318; border-left-width: 5px; border-right-width: 5px; border-style: solid; border-image: repeating-linear-gradient(-45deg, #111318 0 4px, #facc15 4px 8px) 5; box-shadow: 2px 2px 0 #111318; }
+  &.bldg-space { --tb: #0b0a20; --tf: #4ff0e0; --tl: #4ff0e0; border-radius: 6px; box-shadow: 0 0 0 2px #0b0a20, 0 0 10px rgba(79, 240, 224, .55); text-shadow: 0 0 6px rgba(79, 240, 224, .7); }
+  &.bldg-gacha { --tb: #ff5fa8; --tf: #fff; --tl: #b02a6e; border-radius: 999px; padding-inline: 14px; }
+}
+@keyframes door-bob { 50% { transform: translate(-50%, calc(-100% - 3px)); } }

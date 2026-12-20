@@ -62,7 +62,7 @@ function HallPage({ hall }: { hall: HallId }) {
 
   return (
     <div className={`hall-page hall-${hall}`}>
-      {intro && <HallIntro hall={hall} onDone={() => setIntro(false)} onReveal={() => setArrive(true)} />}
+      {intro && <HallIntro hall={hall} onDone={() => setIntro(false)} onReveal={() => setArrive(true)} pageReady={!meta.loading && !list.loading} />}
 
       <header className={arrive ? 'hall-hero arrive' : 'hall-hero'}>
         <HallScene hall={hall} />

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Hall } from '@ptt/shared'
 import { INTRO_MS } from './scenes'
 import { whenBooted } from '../components/Boot'
-import { kaijuSpriteSettled, loadKaijuSprite, loadKaijuTail, releaseKaijuTail } from './kaijuSprite'
+import { holdKaijuDecode, kaijuSpriteSettled, loadKaijuRoar, loadKaijuSprite, loadKaijuTail, releaseKaijuTail } from './kaijuSprite'
 import { kaijuRealHero, kaijuRealIntro, kaijuRealOutro, makeLayers, markReveal, setKaijuDay } from './kaijuReal'
 import { createMecha } from './mechaArt'
 import { createSpace } from './spaceArt'
@@ -102,11 +102,13 @@ const OUTRO_MS: Partial<Record<Hall, number>> = { kaiju: 1800 }
  * 進館開場：第一次完整播放；同一次瀏覽再進來播短版；任何鍵或點擊略過。
  * 怪獸館播完不是整片淡出，而是畫布變透明、粉塵一團團散開，網頁和巨獸從塵裡露出來（onReveal 通知頁面開始進場動畫）。
  */
-export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () => void; onReveal?: () => void }) {
+export function HallIntro({ hall, onDone, onReveal, pageReady = true }: { hall: Hall; onDone: () => void; onReveal?: () => void; pageReady?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [phase, setPhase] = useState<'play' | 'clearing' | 'leaving'>('play')
   const done = useRef(false)
   const cb = useRef({ onDone, onReveal }); cb.current = { onDone, onReveal }
+  // 怪獸館：底下的商品頁還沒載完就先不要開始播（資料一到、整頁商品一起畫出來會讓開場頓一下），最多等 3.5 秒
+  const page = useRef(pageReady); page.current = pageReady
   // 看過完整版沒有：只在一開始讀一次，播完才寫入（避免開發模式重跑 effect 時誤判）
   const [seen] = useState(() => { try { return sessionStorage.getItem(seenKey(hall)) === '1' } catch { return false } })
   const stop = useRef<() => void>(() => {})
@@ -120,16 +122,19 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
     const outMs = painter.outro ? OUTRO_MS[hall] ?? 0 : 0
     // 等 LOADING 畫面結束、怪獸館再等開場掃尾的影格載好（最多 6 秒）才開始計時
     let t0 = 0, ready = false
+    // 怪獸館再等開場掃尾＋咆哮的影格都解好（最多 6 秒）：播放中不再解碼，第一次進館也不會卡
     const waits: Promise<unknown>[] = [whenBooted]
-    if (hall === 'kaiju') { loadKaijuSprite(); waits.push(Promise.race([loadKaijuTail(), new Promise((r) => setTimeout(r, 6000))])) }
-    void Promise.all(waits).then(() => { ready = true })
+    if (hall === 'kaiju') { loadKaijuSprite(); waits.push(Promise.race([Promise.all([loadKaijuTail(), loadKaijuRoar()]), new Promise((r) => setTimeout(r, 6000))])) }
+    // 一等到就先暫停影格解碼（開場馬上要開始播），收尾時再恢復
+    void Promise.all(waits).then(() => { ready = true; if (hall === 'kaiju' && !done.current) holdKaijuDecode(true) })
+    const mountAt = performance.now()
     let raf = 0, cue = 0, outAt = 0
     introBusy = true
     const remember = () => { try { sessionStorage.setItem(seenKey(hall), '1') } catch { /* 忽略 */ } }
     // 直接結束（略過、或沒有收尾的館）：整層淡出
     const leave = () => {
       if (done.current) return
-      done.current = true; introBusy = false; introStill = false; remember()
+      done.current = true; introBusy = false; introStill = false; holdKaijuDecode(false); remember()
       cancelAnimationFrame(raf)
       if (!outAt) { markReveal(performance.now()); cb.current.onReveal?.() }
       setPhase('leaving')
@@ -144,8 +149,8 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
         painter.outro!(now, p)
         return
       }
-      if (!ready) { introStill = true; painter.draw(now, startK); return }
-      if (!t0) t0 = now
+      if (!ready || (hall === 'kaiju' && !page.current && now - mountAt < 3500)) { introStill = true; painter.draw(now, startK); return }
+      if (!t0) { t0 = now; if (hall === 'kaiju') holdKaijuDecode(true); performance.mark?.(`intro-start-${hall}`) }
       const k = startK + (now - t0) / total
       // 最後整片霧白蓋滿的那一小段，畫面不會動：頁首場景可以趁這時暖身
       introStill = k > 0.985
@@ -157,7 +162,7 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
       if (k < 1) return
       if (!outMs) { leave(); return }
       // 進入收尾：頁首場景恢復播放，巨獸同時開始咆哮
-      outAt = now; introBusy = false; introStill = false; remember()
+      outAt = now; introBusy = false; introStill = false; holdKaijuDecode(false); remember(); performance.mark?.(`intro-outro-${hall}`)
       // 收尾只畫粉塵：開場掃尾的影格（一百多 MB）現在就釋放，不要跟頁首巨獸搶記憶體（吃緊時畫布會被清空、閃一下）
       if (hall === 'kaiju') releaseKaijuTail()
       markReveal(now); cb.current.onReveal?.()
@@ -166,7 +171,7 @@ export function HallIntro({ hall, onDone, onReveal }: { hall: Hall; onDone: () =
     raf = requestAnimationFrame(loop)
     const skip = () => leave()
     window.addEventListener('keydown', skip)
-    return () => { cancelAnimationFrame(raf); introBusy = false; introStill = false; window.removeEventListener('keydown', skip) }
+    return () => { cancelAnimationFrame(raf); introBusy = false; introStill = false; holdKaijuDecode(false); window.removeEventListener('keydown', skip) }
   }, [hall, seen])
   return (
     <div className={`hall-intro intro-${hall} ${phase}`} onClick={() => stop.current()} role="presentation">
