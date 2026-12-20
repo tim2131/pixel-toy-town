@@ -49,7 +49,7 @@ let M: Manifest | null = null
  * 全部解開來一張約 1～2MB、總共好幾百 MB，記憶體或顯示卡吃緊時瀏覽器會把畫布清空（畫面一閃一閃）；
  * 改成邊播邊解碼：往後先解 AHEAD 張，播過的馬上釋放，同時最多只有幾十張在記憶體裡。
  */
-type Seq = { kind: KaijuAnim; n: number; name: (i: number) => string; blobs: Promise<Blob>[]; bm: (Frame | null)[]; busy: Set<number>; w: number; h: number; scale: number; keepAll: boolean }
+type Seq = { kind: KaijuAnim; n: number; name: (i: number) => string; blobs: (Promise<Blob> | undefined)[]; bm: (Frame | null)[]; busy: Set<number>; w: number; h: number; scale: number; keepAll: boolean }
 const seqs: Partial<Record<KaijuAnim, Seq>> = {}
 const AHEAD = 24
 let decoding = 0
@@ -78,14 +78,21 @@ export function holdKaijuDecode(on: boolean) {
   else release()
 }
 function makeSeq(kind: KaijuAnim, name: (i: number) => string, n: number, w: number, h: number, scale: number, keepAll: boolean): Seq {
-  const blobs = Array.from({ length: n }, (_, i) => getBlob(name(i)))
-  blobs.forEach((b) => b.catch(() => {}))
+  // 開場要整段先備好的（掃尾、咆哮）一次全部發出下載；主畫面循環 144 張改成「播到哪、往後抓多少」，
+  // 不然一百多個請求同時回來，手機的主執行緒光處理回應就會卡一下
+  const blobs: (Promise<Blob> | undefined)[] = keepAll ? Array.from({ length: n }, (_, i) => getBlob(name(i))) : Array(n).fill(undefined)
+  blobs.forEach((b) => b?.catch(() => {}))
   return { kind, n, name, blobs, bm: Array(n).fill(null), busy: new Set(), w, h, scale, keepAll }
+}
+function blobOf(q: Seq, i: number): Promise<Blob> {
+  let b = q.blobs[i]
+  if (!b) { b = q.blobs[i] = getBlob(q.name(i)); b.catch(() => { q.blobs[i] = undefined }) }
+  return b
 }
 /** 解一張 */
 async function decodeOne(q: Seq, i: number) {
   q.busy.add(i); decoding++
-  try { if (hold) await unhold; q.bm[i] = await decode(q.blobs[i], BASE + q.name(i), q.w, q.h, q.scale) } catch { /* 解不開就留空，畫的時候用前一張 */ } finally { q.busy.delete(i); decoding-- }
+  try { if (hold) await unhold; q.bm[i] = await decode(blobOf(q, i), BASE + q.name(i), q.w, q.h, q.scale) } catch { /* 解不開就留空，畫的時候用前一張 */ } finally { q.busy.delete(i); decoding-- }
 }
 /** 邊播邊解：同時最多 3 張在解，避免一口氣塞爆 */
 function want(q: Seq, i: number) {
@@ -109,6 +116,8 @@ async function prefetch(q: Seq, from: number, count: number) {
 /** 播到第 i 張：往後排解碼、釋放已經播過的（只留後面 AHEAD 張和前面 2 張） */
 function keepWindow(q: Seq, i: number) {
   for (let k = 0; k < AHEAD; k++) want(q, (i + k) % q.n)
+  // 下載比解碼再往前多抓一段（每往前播一格，最多只多發一個請求）
+  if (!q.keepAll) for (let k = AHEAD; k < AHEAD * 2; k++) blobOf(q, (i + k) % q.n)
   if (q.keepAll) return
   for (let j = 0; j < q.n; j++) {
     const d = (j - i + q.n) % q.n
@@ -203,10 +212,11 @@ export function loadKaijuRoar(): Promise<void> {
   }).catch(() => {}))
 }
 /** 第一次進到怪獸館時才開始下載（不擋首屏）：開場掃尾＋咆哮（整段解好）→ 主畫面循環（先解開頭幾張，其餘邊播邊解；開場播放中暫停） */
-export function loadKaijuSprite() {
+export function loadKaijuSprite(withTail = false) {
   if (started || typeof Image === 'undefined') return
   started = true
-  void Promise.all([loadKaijuTail(), loadKaijuRoar()]).then(async () => {
+  // 沒有開場（直接連到 #list、減少動態）時不用掃尾那一段，省掉幾十張的下載與解碼；有開場時等掃尾下載完才開始抓主畫面
+  void Promise.all([withTail ? loadKaijuTail() : (tailP ?? Promise.resolve()), loadKaijuRoar()]).then(async () => {
     const m = await getManifest()
     if (!m) return
     // 開場這時候正要開始播：主畫面的 144 張連下載都等收尾再開始（一百多個請求同時回來也會讓開場頓一下）

@@ -480,7 +480,7 @@ const ASPECT = new WeakMap<object, number>()
 export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
   ensureLayers(L)
   const { w, h } = L
-  loadKaijuSprite()
+  loadKaijuSprite(true)
   const ms = k * INTRO_LEN
   // 前景玩具舖的位置（佔畫面中央）
   const hx = w / 2, base = h * 0.95

@@ -19,6 +19,23 @@ test.describe('前台瀏覽', () => {
     await expect(page.locator('.p-card').first()).toBeVisible()
   })
 
+  for (const [h, name] of [['mecha', '機甲館'], ['space', '太空館'], ['gacha', '扭蛋館']] as const) {
+    test(`${name}：實景開場播完自己收掉，頁首實景圖都載入 @mobile`, async ({ page, errors }) => {
+      await page.goto(`/hall/${h}`)
+      await expect(page.locator('.plate-intro')).toBeVisible({ timeout: 30_000 })
+      await expect(page.locator('.plate-intro.play')).toHaveCount(1, { timeout: 15_000 })
+      // 開場用的是預先解碼好的同一個尺寸（不是 srcset 另外挑的）
+      const introSrc = await page.locator('.pi-base').getAttribute('src')
+      expect(introSrc).toMatch(new RegExp(`/${h}/full-(800|1280|1920)\\.webp$`))
+      await expect(page.locator('.hall-intro')).toHaveCount(0, { timeout: 15_000 })
+      await expect(page.getByRole('heading', { level: 1, name: new RegExp(name) })).toBeVisible()
+      for (const sel of ['.ps-base', '.ps-eye']) {
+        await expect.poll(() => page.locator(sel).evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), { timeout: 10_000 }).toBe(true)
+      }
+      expect(errors).toEqual([])
+    })
+  }
+
   test('主題館：按「略過」立刻結束開場', async ({ page }) => {
     await page.goto('/hall/mecha')
     await page.getByRole('button', { name: /略過/ }).click({ timeout: 30_000 }) // 第一次開時開發伺服器要先編譯

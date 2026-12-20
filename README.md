@@ -18,7 +18,8 @@
 
 **前台**
 - 像素小鎮地圖：用方向鍵、WASD、點擊地圖或觸控方向鍵操控人偶，走到建築門口就進館；鏡頭跟著人偶移動，有日夜兩種模式；不想玩地圖也有分類清單可以直接逛
-- 四個主題館，各自一種畫風與開場動畫：怪獸館（戰後廢墟、新聞片質感，巨尾掃過玩具舖）、機甲館、太空館、扭蛋館
+- 四個主題館，各自一種畫風與開場動畫：怪獸館（戰後廢墟、新聞片質感，巨尾掃過玩具舖）、機甲館（第七格納庫：頂燈逐排亮起、感測器眼上線）、太空館（軌道站發射艙：太陽從行星邊緣升起）、扭蛋館（糖果扭蛋屋：霓虹招牌亮起、大扭蛋機跑馬燈）
+- 機甲、太空、扭蛋三館的頁首與開場是 Blender 在同一個場景、同一組燈光下算出的幾張實景圖（全暗、第一道光、全亮、主體燈光小圖），網頁端只用 CSS 的透明度與縮放交疊播放，交給瀏覽器的合成執行緒，不用 mix-blend-mode，手機也不掉格
 - 商品：規格選項、庫存、特價倒數、館別專屬規格表、評價（買過才能寫）、到貨通知、收藏
 - 一番賞：即時配率表、抽 1／3／5／10 抽、各館專屬開獎動畫、賞品櫃與合併出貨
 - 購物車（未登入先存在瀏覽器，登入後自動合併）→ 結帳 → 模擬付款；優惠碼
@@ -91,7 +92,8 @@ npm run typecheck             # 型別檢查
 ### 素材授權
 
 - 怪獸館的荒頸獸：身體改作自〈[Tyrant King - Tyrannosaurus](https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449)〉by Marcel Schanz、手臂改作自〈[Muscular Lizardman](https://sketchfab.com/3d-models/muscular-lizardman-a4daa89bdf204a9cb04f23b18fa1e0c9)〉by Roch，兩者皆為授權 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。改作內容：改成巨獸體型（加粗軀幹、加長上身、加粗縮短雙腿、腳趾收短）、移植並重新擺放手臂（手指彎成爪、指尖收尖）、加上岩片背棘與頸部刺鱗、白眼、公仔分色塗裝，用自製的關節綁定（IK 走路、尾巴彈簧鏈）做成動畫，在 Blender 重新打光，輸出成 `apps/web/public/kaiju/` 的影格。
-- 機甲館的 VX-07 系列商品圖：機體改作自〈[Light Assault Mech](https://sketchfab.com/3d-models/light-assault-mech-d1ca5065b5184646bc7028597d0ce049)〉by Lagst（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)），重新塗裝、修正骨架（硬殼零件改成剛體綁定、拿掉轉檔壞掉的軟管）、重新打光。
+- 機甲館的 VX-07 系列商品圖、機甲館頁首與開場的格納庫場景（場景為原創，Blender 算圖）：機體改作自〈[Light Assault Mech](https://sketchfab.com/3d-models/light-assault-mech-d1ca5065b5184646bc7028597d0ce049)〉by Lagst（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)），重新塗裝、修正骨架（硬殼零件改成剛體綁定、拿掉轉檔壞掉的軟管）、加上感測器眼、重新打光。
+- 太空館的發射艙、火箭與扭蛋館的扭蛋屋、扭蛋機：原創場景，以 Blender 程序建模與算圖（AI 協作）。
 - 商品示意照片（`apps/web/public/photos/`）：32 張來自 Unsplash（Unsplash License）與 Wikimedia Commons（公有領域／CC0／CC BY／CC BY-SA），去背後合成到各館首頁的場景做成宣傳圖；品牌標誌已打霧。逐張的作者、出處與授權在網站的「素材來源」頁（`/credits`，資料在 `apps/web/src/lib/credits.ts`）。商品本身都是虛構的，照片只示意同類商品的外觀。
 - 像素中文字型：[Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font)（12px Proportional TC），授權 SIL OFL 1.1，授權全文在 `apps/web/src/fonts/FUSION-PIXEL-LICENSE.txt`；已拆成常用字／罕用字兩包。
 - 其餘商品、角色、品牌與圖像皆為原創虛構。

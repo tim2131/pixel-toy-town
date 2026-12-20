@@ -13,7 +13,7 @@ const PD = 'https://creativecommons.org/publicdomain/mark/1.0/'
 export const MODEL_CREDITS: ModelCredit[] = [
   { title: 'Tyrant King - Tyrannosaurus', author: 'Marcel Schanz', url: 'https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449', license: 'CC BY 4.0', licenseUrl: CC_BY_4, use: '荒頸獸的身體（改成巨獸體型、加上背棘與白眼、重新綁定動畫與打光）' },
   { title: 'Muscular Lizardman', author: 'Roch', url: 'https://sketchfab.com/3d-models/muscular-lizardman-a4daa89bdf204a9cb04f23b18fa1e0c9', license: 'CC BY 4.0', licenseUrl: CC_BY_4, use: '荒頸獸的手臂（移植、重新擺放、手指彎成爪）' },
-  { title: 'Light Assault Mech', author: 'Lagst', url: 'https://sketchfab.com/3d-models/light-assault-mech-d1ca5065b5184646bc7028597d0ce049', license: 'CC BY 4.0', licenseUrl: CC_BY_4, use: 'VX-07 系列機體（重新塗裝、修正骨架、重新打光；用於機甲館商品示意照）' },
+  { title: 'Light Assault Mech', author: 'Lagst', url: 'https://sketchfab.com/3d-models/light-assault-mech-d1ca5065b5184646bc7028597d0ce049', license: 'CC BY 4.0', licenseUrl: CC_BY_4, use: 'VX-07 系列機體（重新塗裝、修正骨架、重新打光、加上感測器眼；用於機甲館商品示意照與機甲館頁首、開場的格納庫場景，場景本身為原創）' },
 ]
 
 const U = (file: string, product: string, author: string, id: string, note?: string): PhotoCredit =>

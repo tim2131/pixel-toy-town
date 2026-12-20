@@ -210,7 +210,7 @@ export function Credits() {
               {PHOTO_CREDITS.map((c) => (
                 <tr key={c.file}>
                   <td>{c.product}</td>
-                  <td><img src={`/photos/${c.file}.webp`} alt="" width={56} height={56} loading="lazy" decoding="async" /></td>
+                  <td><img src={`/photos/${c.file}-400.webp`} alt="" width={56} height={56} loading="lazy" decoding="async" /></td>
                   <td>{c.author}</td>
                   <td>{c.url ? <a href={c.url} {...ext}>{c.source}</a> : c.source}・{c.licenseUrl ? <a href={c.licenseUrl} {...ext}>{c.license}</a> : c.license}{c.note && <small>{c.note}</small>}</td>
                 </tr>

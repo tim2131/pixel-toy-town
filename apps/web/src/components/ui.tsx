@@ -25,8 +25,11 @@ export function PixelBox({ children, className = '', as: Tag = 'div', ...rest }:
 /** 商品圖：有上傳照片用照片，其次用示範照片（站內 /photos/），都沒有才用像素圖 */
 export function ProductArt({ art, image, alt, size = 'md', className = '' }: { art: Art; image?: string | null; alt: string; size?: 'sm' | 'md' | 'lg'; className?: string }) {
   const photo = image || (art && typeof art.photo === 'string' && PHOTO_PATH.safeParse(art.photo).success ? art.photo : null)
+  // 站內示範照片有 400px 小圖：清單、購物車這類小尺寸用小圖，商品頁大圖才用 800px
+  const demo = photo && PHOTO_PATH.safeParse(photo).success ? photo : null
+  const sizes = size === 'sm' ? '72px' : size === 'lg' ? '(max-width: 760px) 92vw, 560px' : '(max-width: 760px) 46vw, 280px'
   return photo
-    ? <img className={`p-art p-art-photo ${size} ${className}`} src={photo} alt={alt} loading="lazy" decoding="async" />
+    ? <img className={`p-art p-art-photo ${size} ${className}`} src={photo} srcSet={demo ? `${demo.replace(/\.webp$/, '-400.webp')} 400w, ${demo} 800w` : undefined} sizes={demo ? sizes : undefined} alt={alt} loading="lazy" decoding="async" />
     : <img className={`p-art ${size} ${className}`} src={artUrl(art, size === 'lg' ? 12 : 8)} alt={alt} width={32} height={32} />
 }
 

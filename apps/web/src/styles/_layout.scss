@@ -1,6 +1,7 @@
 // 頂部 HUD、手機底部導覽、皮可按鈕、頁尾、載入畫面
 .app { min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom)); }
-main { flex: 1; outline: none; }
+// 主要內容至少一個畫面高：頁尾永遠從畫面外開始，資料讀進來、頁面變長變短都不會把頁尾推來推去（版面位移）
+main { flex: 1; outline: none; min-height: calc(100svh - var(--hud-h)); }
 
 .splash { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--bg);
   img { image-rendering: pixelated; animation: dot 1.2s steps(2) infinite; }

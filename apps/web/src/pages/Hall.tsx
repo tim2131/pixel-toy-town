@@ -10,6 +10,7 @@ import { useHallTheme } from '../components/Layout'
 import { Crumbs, Empty, ErrorBox, Loading, Pager, ProductCard } from '../components/ui'
 import '../halls/fonts'
 import { HallIntro, HallScene, shouldPlayIntro } from '../halls/SceneCanvas'
+import { PlateIntro, PlateScene, isPlateHall } from '../halls/PlateStage'
 import { KujiCard } from '../components/KujiCard'
 import { usePico } from '../components/Pico'
 import NotFound from './NotFound'
@@ -62,17 +63,20 @@ function HallPage({ hall }: { hall: HallId }) {
 
   return (
     <div className={`hall-page hall-${hall}`}>
-      {intro && <HallIntro hall={hall} onDone={() => setIntro(false)} onReveal={() => setArrive(true)} pageReady={!meta.loading && !list.loading} />}
+      {intro && (isPlateHall(hall)
+        ? <PlateIntro hall={hall} onDone={() => setIntro(false)} onReveal={() => setArrive(true)} pageReady={!meta.loading && !list.loading} />
+        : <HallIntro hall={hall} onDone={() => setIntro(false)} onReveal={() => setArrive(true)} pageReady={!meta.loading && !list.loading} />)}
 
       <header className={arrive ? 'hall-hero arrive' : 'hall-hero'}>
-        <HallScene hall={hall} />
+        {isPlateHall(hall) ? <PlateScene hall={hall} /> : <HallScene hall={hall} />}
         <div className="hall-hero-inner">
           <Crumbs items={[{ label: '地圖', to: '/' }, { label: info.name }]} />
           <small className="hall-en">{info.en}</small>
           <h1 className="hall-title">{info.name}<span>{info.place}</span></h1>
           <p className="hall-desc">{info.desc}</p>
           <div className="hall-hero-actions">
-            {kuji && <a className="btn btn-gold" href="#kuji">抽{info.name}一番賞・剩 {kuji.left} 籤</a>}
+            {kuji ? <a className="btn btn-gold" href="#kuji">抽{info.name}一番賞・剩 {kuji.left} 籤</a>
+              : meta.loading && <span className="btn btn-gold btn-ph" aria-hidden>抽{info.name}一番賞・剩 00 籤</span>}
             <button type="button" className="btn btn-ghost" onClick={pico.open}>叫皮可幫我挑</button>
           </div>
         </div>

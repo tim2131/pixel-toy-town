@@ -5,14 +5,10 @@ import { INTRO_MS } from './scenes'
 import { whenBooted } from '../components/Boot'
 import { holdKaijuDecode, kaijuSpriteSettled, loadKaijuRoar, loadKaijuSprite, loadKaijuTail, releaseKaijuTail } from './kaijuSprite'
 import { kaijuRealHero, kaijuRealIntro, kaijuRealOutro, makeLayers, markReveal, setKaijuDay } from './kaijuReal'
-import { createMecha } from './mechaArt'
-import { createSpace } from './spaceArt'
-import { createGacha } from './gachaArt'
 import { modePref, reducedMotion, useMode } from '../lib/prefs'
 import { sfx } from '../lib/sound'
 
-/** 四館都用高解析度畫布，各自一種畫風（首頁地圖才是 8-bit） */
-const ART = { mecha: createMecha, space: createSpace, gacha: createGacha }
+/** 畫布版場景現在只剩怪獸館（機甲、太空、扭蛋三館改用 PlateStage 的 Blender 實景圖） */
 
 interface Painter { draw: (t: number, k?: number) => void; outro?: (t: number, p: number) => void }
 
@@ -43,13 +39,7 @@ function setup(c: HTMLCanvasElement, hall: Hall, cssW: number, cssH: number, mod
       outro: (t, p) => { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); kaijuRealOutro(ctx, L, p, t) },
     }
   }
-  const art = ART[hall](cssW, cssH, modePref.get() === 'night')
-  return {
-    draw: (t, k = 0) => {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      if (mode === 'intro') art.intro(ctx, k, t); else art.hero(ctx, t)
-    },
-  }
+  return { draw: () => {} }
 }
 
 /** 頁首的循環場景：不在畫面上或分頁隱藏時暫停；減少動態時只畫一格 */
@@ -60,22 +50,27 @@ export function HallScene({ hall, className = '' }: { hall: Hall; className?: st
     const c = ref.current
     if (!c) return
     let painter: Painter | null = null
-    let raf = 0, visible = true, last = 0, warm = false, stillDone = false
+    // visible 一開始當作看不到：等 IntersectionObserver 回報在畫面上才畫第一格（怪獸館的影格也是那時才開始下載；直接連到 #list 時頁首在畫面外，就不會白白下載、解碼）
+    let raf = 0, visible = false, last = 0, warm = false, stillDone = false
     const still = reducedMotion()
+    let pending = false
     const resize = () => {
+      // 頁首不在畫面上（直接連到 #list）：連圖層快取都先不建，捲回來看得到時才建
+      if (!visible && !still && !introBusy) { pending = true; return }
+      pending = false
       // 量畫布自己的大小（手機上畫布只是頁首上方的一條橫幅，不是整個頁首）
       const r = c.getBoundingClientRect()
       painter = setup(c, hall, Math.max(1, r.width), Math.max(1, r.height), 'hero')
       warm = false; stillDone = false
       // 開場正在播：先不要畫（第一格很重，會讓開場頓一下），等開場畫面靜止時再畫
-      if (introBusy && !still) return
+      if ((introBusy || !visible) && !still) return
       painter.draw(still ? 4000 : performance.now()); warm = true
     }
     const ro = new ResizeObserver(resize); ro.observe(c)
     // 畫布被瀏覽器清空又恢復（記憶體吃緊）：恢復後是全透明的，馬上重畫一格（減少動態只畫一格的情況也補回來）
     const restored = () => { warm = false; stillDone = false; if (painter && (!introBusy || still)) { painter.draw(still ? 4000 : performance.now()); warm = true; stillDone = still } }
     c.addEventListener('contextrestored', restored)
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting }); io.observe(c)
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && (pending || !painter)) resize() }); io.observe(c)
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
       // 減少動態：只畫一格；怪獸館等巨獸影格下載完再補畫一次（不然那一格沒有巨獸）
@@ -124,7 +119,7 @@ export function HallIntro({ hall, onDone, onReveal, pageReady = true }: { hall: 
     let t0 = 0, ready = false
     // 怪獸館再等開場掃尾＋咆哮的影格都解好（最多 6 秒）：播放中不再解碼，第一次進館也不會卡
     const waits: Promise<unknown>[] = [whenBooted]
-    if (hall === 'kaiju') { loadKaijuSprite(); waits.push(Promise.race([Promise.all([loadKaijuTail(), loadKaijuRoar()]), new Promise((r) => setTimeout(r, 6000))])) }
+    if (hall === 'kaiju') { loadKaijuSprite(true); waits.push(Promise.race([Promise.all([loadKaijuTail(), loadKaijuRoar()]), new Promise((r) => setTimeout(r, 6000))])) }
     // 一等到就先暫停影格解碼（開場馬上要開始播），收尾時再恢復
     void Promise.all(waits).then(() => { ready = true; if (hall === 'kaiju' && !done.current) holdKaijuDecode(true) })
     const mountAt = performance.now()

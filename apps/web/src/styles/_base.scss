@@ -58,7 +58,8 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--hud-h) + 12px); }
+// scrollbar-gutter：捲軸的位置一開始就保留，內容載入變長、捲軸出現時整頁不會往左跳一下（版面位移）
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--hud-h) + 12px); scrollbar-gutter: stable; }
 body {
   margin: 0; background: var(--bg); color: var(--text); font: 16px/1.7 var(--f-body);
   // 像素字只有一種粗細，不讓瀏覽器硬加粗（加粗會把像素糊掉）

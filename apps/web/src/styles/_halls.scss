@@ -328,6 +328,8 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
 .hall-desc { display: inline-block; font-size: 16px; font-weight: 600; line-height: 1.6; color: var(--text); margin-bottom: 18px; padding: 5px 12px;
   background: color-mix(in srgb, var(--bg), transparent 14%); box-shadow: 0 0 0 1px color-mix(in srgb, var(--line), transparent 45%); border-radius: 4px; }
 .hall-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+// 一番賞資料還沒回來時先佔位（看不見），按鈕出現時下面的內容才不會被往下推
+.btn-ph { visibility: hidden; pointer-events: none; }
 .hall-hero .crumbs ol { margin-bottom: 10px; }
 
 // 怪獸館頁首：報紙標題感

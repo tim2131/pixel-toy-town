@@ -257,7 +257,10 @@ export function Town({ onQuick }: { onQuick?: () => void } = {}) {
     }
     const positionOverlay = (camX: number, camY: number) => {
       const o = wrap.current?.querySelector<HTMLElement>('.town-overlay')
-      if (o) o.style.transform = `translate(${-camX * view.scale}px, ${-camY * view.scale}px)`
+      if (!o) return
+      o.style.transform = `translate(${-camX * view.scale}px, ${-camY * view.scale}px)`
+      // 量好畫面大小、對好鏡頭位置之後才顯示招牌和入口標籤（不然一載入會先在錯的位置閃一下、再跳到正確位置）
+      if (view.w && !o.classList.contains('on')) o.classList.add('on')
     }
     positionOverlay(cam.current.x, cam.current.y)
     raf = requestAnimationFrame(loop)
