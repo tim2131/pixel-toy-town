@@ -12,11 +12,15 @@ export default defineConfig({
   },
   css: { preprocessorOptions: { scss: { quietDeps: true, silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'mixed-decls', 'if-function'] } } },
   build: {
+    // 字型檔一律輸出成獨立檔案（不要塞進 CSS 變成 base64）：中文字型依 unicode-range 切片，瀏覽器只下載頁面上真的用到的那幾片
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
     rollupOptions: {
       output: {
         // 第三方套件獨立成檔：網站更新時瀏覽器不用重新下載 React／驗證函式庫（長期快取）
         manualChunks(id) {
           if (!id.includes('node_modules')) return
+          // 字型的 CSS 跟著引用它的頁面走（主題館專用字型只在進館時才載入），不要併進每頁都會載的 vendor
+          if (/[\\/]@fontsource[\\/]/.test(id) || id.endsWith('.css')) return
           if (/[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react'
           if (/[\\/]react-router/.test(id)) return 'router'
           if (/[\\/]zod[\\/]/.test(id)) return 'zod'
