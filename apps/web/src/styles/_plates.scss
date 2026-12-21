@@ -2,7 +2,7 @@
 // 並把主體（--fx，畫面上的橫向位置）對齊容器的同一個比例；疊在上面的燈光細節用百分比定位，跟圖上的位置永遠對得上
 .plate-stage, .plate-intro { container-type: size; overflow: hidden; background: #07090c; }
 .is-mecha { --fx: 70%; --px: 76%; --eye-l: 61.25%; --eye-t: 22.963%; --eye-w: 21.6667%; --eye-h: 43.7037%; }
-.is-space { --fx: 68%; --px: 68%; --fy: 18%; --eye-l: 62.9167%; --eye-t: .7407%; --eye-w: 20%; --eye-h: 94.0741%; --sun-x: 55.27%; --sun-y: 49.97%; --bcn-x: 80.53%; --bcn-y: 2.16%; }
+.is-space { --fx: 68%; --px: 68%; --fy: 4%; --eye-l: 62.9167%; --eye-t: .7407%; --eye-w: 20%; --eye-h: 94.0741%; --sun-x: 55.27%; --sun-y: 49.97%; --bcn-x: 80.53%; --bcn-y: 2.16%; }
 .is-gacha { --fx: 66%; --px: 67%; --eye-l: 56.6667%; --eye-t: 22.2222%; --eye-w: 22.9167%; --eye-h: 72.5926%; --neon-x: 41.4%; --neon-y: 29.2%; }
 // --fy：頁首比 16:9 扁、上下要裁掉時，以畫面上這個高度為準對齊（太空館的火箭頭在很上面，往上對齊才不會被切掉）
 .ps-frame, .pi-frame { position: absolute; left: var(--fx); top: var(--fy, 50%); width: max(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; translate: calc(-1 * var(--fx)) calc(-1 * var(--fy, 50%));
