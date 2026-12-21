@@ -36,7 +36,7 @@
 
 ## 技術
 
-- **前端**：React 19、React Router 7、Vite 7、TypeScript、SCSS；地圖與主題館場景用 Canvas 2D，怪獸館巨獸用 WebGL（光線步進）
+- **前端**：React 19、React Router 7、Vite 7、TypeScript、SCSS；小鎮地圖與怪獸館場景用 Canvas 2D；機甲、太空、扭蛋三館是 Blender 算好的實景圖，用 CSS 交疊播放
 - **後端**：Node.js、Express 5、mysql2；資料庫 MySQL 8／MariaDB／TiDB
 - **共用**：`packages/shared` 是前後端共用的驗證規則（zod）、常數與型別，兩邊永遠一致
 - **部署**：Vercel（前端靜態檔＋API 函式），也可以用 Docker 單一映像
@@ -80,8 +80,8 @@ npm run dev -w @ptt/web       # 網站 http://localhost:5174（/api 轉給 :4300
 ## 測試
 
 ```bash
-npm test -w @ptt/api          # API 測試 59 項：前台功能、後台、資安（需要測試資料庫 ptt_test）
-npm run test:e2e -w @ptt/web  # Playwright 冒煙測試 15 項（桌機＋手機；需要先啟動開發伺服器）
+npm test -w @ptt/api          # API 測試 61 項：前台功能、後台、資安（需要測試資料庫 ptt_test）
+npm run test:e2e -w @ptt/web  # Playwright 冒煙測試 21 項（桌機＋手機；需要先啟動開發伺服器）
 npm run typecheck             # 型別檢查
 ```
 
