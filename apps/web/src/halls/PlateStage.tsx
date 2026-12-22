@@ -53,28 +53,53 @@ function Extras({ hall, p }: { hall: PlateHall; p: string }) {
   )
 }
 
-/** 機甲館頁首：開場結束後播一次「出庫」影片（線纜脫離收回、夾臂退開、往前走兩步），播完停在 end-* 那組圖上 */
-const WALK_KEY = 'ptt:walk:mecha'
+/** 機甲館頁首：每次進館都播「出庫＋開火」影片（線纜脫離收回、夾臂退開、往前走兩步、轉身舉砲開火），播完停在 end-* 那組圖上；
+ *  之後每隔約 10 秒從待命姿勢再開一次火，點機甲也會開火。畫面捲走或切到別的分頁時不播 */
+const FIRE_FROM = 80 / 24      // 影片裡「走完站定、還沒舉砲」那一格：跟最後一格同姿勢，從這裡重播接得起來
+const FIRE_EVERY = 10000
 function walkWanted() {
-  try { if (sessionStorage.getItem(WALK_KEY) === '1') return false } catch { /* 忽略 */ }
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false
   const c = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
   return !c?.saveData
 }
-function Walk({ play, onEnd }: { play: boolean; onEnd: () => void }) {
+function Walk({ play, onBusy }: { play: boolean; onBusy: (busy: boolean) => void }) {
   const v = useRef<HTMLVideoElement>(null)
-  const [state, setState] = useState<'wait' | 'run' | 'done'>('wait')
-  const end = useRef(onEnd); end.current = onEnd
+  const [state, setState] = useState<'wait' | 'run' | 'rest' | 'off'>('wait')
+  const st = useRef(state); st.current = state
+  const busy = useRef(onBusy); busy.current = onBusy
   useEffect(() => {
-    const el = v.current; if (!el || !play || state !== 'wait') return
-    try { sessionStorage.setItem(WALK_KEY, '1') } catch { /* 忽略 */ }
+    const el = v.current; if (!el || !play || st.current !== 'wait') return
     setState('run')
-    el.play().catch(() => { setState('done'); end.current() })   // 不能自動播放（省電模式等）：直接停在最後畫面
-  }, [play, state])
-  const finish = () => { setState('done'); window.setTimeout(() => end.current(), 600) }
+    el.play().catch(() => { setState('off'); busy.current(false) })   // 不能自動播放（省電模式等）：直接停在最後畫面
+  }, [play])
+  const fire = useRef(() => {})
+  fire.current = () => {
+    const el = v.current; if (!el || st.current !== 'rest') return
+    st.current = 'run'
+    const go = () => { setState('run'); busy.current(true); el.play().catch(() => { setState('off'); busy.current(false) }) }
+    el.addEventListener('seeked', go, { once: true })   // 等畫面真的跳到待命那一格才顯示，不會閃到別的姿勢
+    el.currentTime = FIRE_FROM
+  }
+  useEffect(() => {
+    if (state !== 'rest') return
+    const el = v.current; let near = true
+    const io = el && 'IntersectionObserver' in window ? new IntersectionObserver(([e]) => { near = !!e?.isIntersecting }, { threshold: 0.35 }) : null
+    if (el) io?.observe(el)
+    const t = window.setInterval(() => { if (near && !document.hidden) fire.current() }, FIRE_EVERY)
+    // 點機甲開火：場景在文字底下收不到點擊，所以掛在整個頁首上，用機甲在畫面裡的範圍判斷（按鈕、連結照常運作）
+    const hero = el?.closest<HTMLElement>('.hall-hero')
+    const hit = (e: MouseEvent) => {
+      const b = el?.getBoundingClientRect()
+      if (!b || (e.target as Element).closest('a, button, input, select, p, h1')) return
+      const x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height
+      if (x > 0.5 && x < 0.86 && y > 0.04) fire.current()
+    }
+    hero?.addEventListener('click', hit)
+    return () => { window.clearInterval(t); io?.disconnect(); hero?.removeEventListener('click', hit) }
+  }, [state])
   return (
-    <video ref={v} className={`ps-walk${state === 'done' ? ' done' : ''}`} muted playsInline preload="auto" disablePictureInPicture
-      poster="/mecha/walk-poster.webp" onEnded={finish} onError={finish} aria-hidden tabIndex={-1}>
+    <video ref={v} className={`ps-walk${state === 'rest' || state === 'off' ? ' done' : ''}`} muted playsInline preload="auto" disablePictureInPicture
+      poster="/mecha/walk-poster.webp" onEnded={() => { setState('rest'); busy.current(false) }} onError={() => { setState('off'); busy.current(false) }} aria-hidden tabIndex={-1}>
       {/* WebM（VP9）比較小，支援的瀏覽器先用；舊版 iOS 退回 MP4（H.264） */}
       <source src="/mecha/walk-720.webm?v=2" type="video/webm" />
       <source src="/mecha/walk-720.mp4?v=2" type="video/mp4" />
@@ -88,7 +113,8 @@ function Layers({ hall, size, play }: { hall: PlateHall; size?: number; play?: b
   const src = (n: string) => (intro ? fixed(hall, n, size) : set(hall, n))
   // 機甲館頁首用出庫後的位置（end-*）；開場、其他館照舊
   const hn = (n: string) => (!intro && hall === 'mecha' ? 'end-' + n : n)
-  const [walk, setWalk] = useState(() => !intro && hall === 'mecha' && walkWanted())
+  const [walk] = useState(() => !intro && hall === 'mecha' && walkWanted())
+  const [busy, setBusy] = useState(walk)
   return (
     <div className={`${p}-frame`}>
       {intro && <img className="pi-dark" {...src('dark')} alt="" decoding="async" />}
@@ -97,9 +123,9 @@ function Layers({ hall, size, play }: { hall: PlateHall; size?: number; play?: b
       {/* 主體的燈：同一個場景多開燈算的裁切小圖，疊在原位淡入淡出（一般混合）。檔名跟著底圖的尺寸，srcset 寫法一樣，瀏覽器就會挑到同一級 */}
       <img className={`${p}-eye`} {...src(hn('eye'))} alt="" decoding="async" />
       {!intro && hall === 'mecha' && <img className="ps-flicker" {...set(hall, hn('dark'))} alt="" decoding="async" loading="lazy" />}
-      {walk && <Walk play={!!play} onEnd={() => setWalk(false)} />}
-      {/* 感測器眼的光暈：出庫影片播完才出現，跟眼睛同一個呼吸節奏 */}
-      {!intro && hall === 'mecha' && !walk && <i className="ps-glow" />}
+      {walk && <Walk play={!!play} onBusy={setBusy} />}
+      {/* 感測器眼的光暈：影片沒在播的時候才出現，跟眼睛同一個呼吸節奏 */}
+      {!intro && hall === 'mecha' && !busy && <i className="ps-glow" />}
       <Extras hall={hall} p={p} />
     </div>
   )
