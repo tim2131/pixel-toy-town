@@ -130,7 +130,7 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
   .search { border: 1px solid var(--line); box-shadow: none; button { border-left: 1px solid var(--line); background: transparent; } &:focus-within { border-color: var(--hi); box-shadow: none; } }
   .hud-icon, .hud-login { border: 1px solid var(--line); box-shadow: none; background: transparent; border-radius: 2px; }
   .hud-cart { background: var(--accent); border-color: var(--accent); }
-  .hud-count { font-family: var(--f-head); font-size: 11px; font-weight: 900; border: 1px solid var(--ink); border-radius: 50%; }
+  .hud-count, .tab-count { border-width: 1px; border-radius: 999px; background: #e0a93e; color: #1c130b; }
   .hud-menu { background: var(--menu-bg); border: 1px solid var(--line); box-shadow: var(--card-sh); a b { font-family: var(--f-head); font-weight: 700; } a:hover { background: var(--panel-2); } }
   .hall-dot::before { border-radius: 50%; border-width: 1px; }
   .foot { border-top: 0; box-shadow: none;
@@ -138,7 +138,6 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
   }
   .foot-inner { nav b { font-family: var(--f-head); font-weight: 900; color: var(--text); letter-spacing: .2em; } .foot-note { border-top: 1px solid var(--line); } }
   .tabbar { border-top: 3px double var(--rule); box-shadow: none; a { font-family: var(--f-head); font-weight: 700; &.active { color: var(--hi); } } }
-  .tab-count { border-radius: 50%; border-width: 1px; font-family: var(--f-head); font-size: 10px; }
   .pico-fab { background: #f0e6cf; border: 2px solid #5c4b37; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); color: #2a2019; font-family: var(--f-head); font-weight: 700; img { filter: sepia(.9) saturate(.7); } }
   .btn { border: 1px solid rgba(0, 0, 0, .5); box-shadow: 0 2px 0 rgba(0, 0, 0, .35); border-radius: 2px; font-family: var(--f-head); font-weight: 700; letter-spacing: .1em; text-shadow: none;
     &:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
@@ -176,9 +175,12 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
   .logo .logo-text small { color: var(--muted); }
   .hud-link { font-family: var(--f-head); font-weight: 700; font-size: 15px; letter-spacing: .06em; &.active { box-shadow: inset 0 -2px 0 var(--hi); } }
   .search { border: 1px solid var(--line); box-shadow: none; clip-path: $cut-sm; button { border-left: 1px solid var(--line); background: transparent; } &:focus-within { border-color: var(--hi); box-shadow: none; } }
-  .hud-icon, .hud-login { border: 1px solid var(--line); background: var(--panel); box-shadow: none; clip-path: $cut-sm; }
-  .hud-cart { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .hud-count { font-family: var(--f-head); font-weight: 700; font-size: 11px; border: 1px solid var(--ink); background: var(--hi); color: var(--bg); }
+  .hud-login { border: 1px solid var(--line); background: var(--panel); box-shadow: none; clip-path: $cut-sm; }
+  // 斜角只裁按鈕的底（::before），不裁整顆按鈕：右上角的數字徽章在按鈕外面，整顆裁會把徽章切掉一大塊
+  .hud-icon { border: 0; background: none; box-shadow: none; isolation: isolate;
+    &::before { content: ''; position: absolute; inset: 0; z-index: -1; border: 1px solid var(--line); background: var(--panel); clip-path: $cut-sm; } }
+  .hud-cart { color: var(--on-accent); &::before { background: var(--accent); border-color: var(--accent); } }
+  .hud-count, .tab-count { border-width: 1px; background: var(--hi); color: var(--menu-bg); }
   .hud-menu { background: var(--menu-bg); border: 1px solid var(--hi); box-shadow: 0 12px 30px rgba(0, 0, 0, .3); clip-path: $cut; a b { font-family: var(--f-head); font-weight: 700; } a:hover { background: var(--panel-2); } }
   .foot { border-top: 0; box-shadow: none; position: relative;
     &::before { content: ''; display: block; height: 6px; background: repeating-linear-gradient(-45deg, #facc15 0 10px, #1a1a1a 10px 20px); }
@@ -186,7 +188,6 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
   }
   .foot-inner { nav b { font-family: var(--f-head); font-weight: 700; color: var(--hi); letter-spacing: .1em; } .foot-note { border-top: 1px solid var(--line); } }
   .tabbar { border-top: 1px solid var(--rule); box-shadow: none; a { font-family: var(--f-head); font-weight: 700; &.active { color: var(--hi); } } }
-  .tab-count { background: var(--accent); border-width: 1px; font-family: var(--f-head); font-size: 10px; }
   .pico-fab { background: var(--panel); color: var(--text); border: 1px solid var(--hi); border-radius: 0; clip-path: $cut; box-shadow: none; font-family: var(--f-head); font-weight: 700; }
   .btn { border: 0; border-radius: 0; clip-path: $cut-sm; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25); font-family: var(--f-head); font-weight: 700; letter-spacing: .08em; text-shadow: none;
     &:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
@@ -221,7 +222,7 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
   .search { border: 1px solid var(--line); border-radius: 999px; overflow: hidden; box-shadow: none; button { border-left: 0; background: transparent; } &:focus-within { border-color: var(--hi); box-shadow: var(--glow-c); } }
   .hud-icon, .hud-login { border: 1px solid var(--line); background: var(--panel); box-shadow: none; border-radius: 999px; }
   .hud-cart { background: linear-gradient(135deg, var(--accent), var(--violet)); border-color: transparent; color: #fff; box-shadow: var(--glow); }
-  .hud-count { background: var(--cyan); color: var(--bg); border: 0; border-radius: 999px; font-family: var(--f-head); font-size: 10px; }
+  .hud-count, .tab-count { background: var(--cyan); color: var(--bg); border: 0; border-radius: 999px; }
   .hud-menu { background: var(--menu-bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 40px rgba(0, 0, 0, .35); a { border-radius: 10px; &:hover { background: var(--panel-2); } } }
   .hall-dot::before { border-radius: 50%; border: 0; box-shadow: 0 0 8px var(--c); }
   .foot { background: radial-gradient(1px 1px at 20% 30%, var(--star) 50%, transparent 51%) 0 0 / 220px 140px, radial-gradient(1px 1px at 70% 60%, var(--star) 50%, transparent 51%) 0 0 / 300px 180px, var(--foot-bg);
@@ -230,7 +231,6 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
   }
   .foot-inner { nav b { font-family: var(--f-body); font-weight: 700; color: var(--hi); letter-spacing: .12em; } .foot-note { border-top: 1px solid var(--line); } }
   .tabbar { backdrop-filter: blur(10px); border-top: 1px solid var(--rule); box-shadow: none; a { font-family: var(--f-body); font-weight: 600; &.active { color: var(--hi); } } }
-  .tab-count { border: 0; border-radius: 999px; font-family: var(--f-head); font-size: 9px; }
   .pico-fab { background: var(--panel); color: var(--text); border: 1px solid var(--hi); box-shadow: var(--glow-c); font-family: var(--f-body); font-weight: 600; }
   .btn { border: 0; border-radius: 999px; box-shadow: none; font-family: var(--f-body); font-weight: 700; letter-spacing: .08em; text-shadow: none; padding-inline: 22px;
     background: linear-gradient(135deg, var(--b), color-mix(in srgb, var(--b), var(--violet) 45%));
@@ -273,7 +273,7 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
   .hud-login { border-radius: 999px; padding-inline: 14px; }
   .hud-me span { color: var(--hi); font-family: var(--f-head); }
   .hud-cart { background: var(--accent); color: #fff; }
-  .hud-count { background: var(--yellow); color: #4a2e00; border: 2px solid var(--ink); border-radius: 999px; font-family: var(--f-head); font-size: 12px; }
+  .hud-count, .tab-count { background: var(--yellow); color: #4a2e00; border-radius: 999px; }
   .hud-menu { background: var(--menu-bg); border: 3px solid var(--ink); border-radius: 20px; box-shadow: var(--soft); a { border-radius: 12px; &:hover { background: var(--bg-2); } b { font-family: var(--f-head); } } }
   .hall-dot::before { border-radius: 50%; }
   .foot { border-top: 0; box-shadow: none; position: relative; margin-top: 64px;
@@ -281,7 +281,6 @@ body:has(.theme-gacha) { background: #1f1029; } [data-mode='day'] body:has(.them
   }
   .foot-inner { nav b { font-family: var(--f-head); color: var(--hi); } .foot-note { border-top: 2px dashed var(--rule); } }
   .tabbar { border-top: 3px solid var(--ink); box-shadow: none; a { font-family: var(--f-head); &.active { color: var(--hi); } } }
-  .tab-count { background: var(--accent); border-radius: 999px; font-family: var(--f-head); font-size: 10px; }
   .pico-fab { background: var(--panel); border: 3px solid var(--ink); box-shadow: var(--soft); color: var(--text); font-family: var(--f-head); }
   .btn { border: 3px solid var(--ink); border-radius: 999px; font-family: var(--f-head); font-size: 16px; letter-spacing: .04em; text-shadow: none;
     box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .12), inset 0 3px 0 rgba(255, 255, 255, .4), var(--soft);

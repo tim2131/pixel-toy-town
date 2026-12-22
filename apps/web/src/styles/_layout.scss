@@ -42,7 +42,11 @@ main { flex: 1; outline: none; min-height: calc(100svh - var(--hud-h)); }
 .hud-me span { font-family: var(--f-dot); font-size: 18px; color: var(--hi); }
 .hud-login { border: 3px solid var(--ink); background: var(--panel); }
 .hud-cart { background: var(--pink); color: var(--on-accent); }
-.hud-count { position: absolute; top: -9px; right: -9px; min-width: 22px; height: 22px; padding: 0 4px; display: grid; place-items: center; background: var(--yellow); color: var(--ink); border: 2px solid var(--ink); font-family: var(--f-px); font-size: 9px; }
+// 數字徽章（標題列、手機底部導覽）：各館只換顏色與圓角，字型與字級固定用像素字的原生 12px。
+// 字的墨跡是 5×9、右邊和下面各留 1px 空白，所以外框用奇數尺寸、內距左多右少，數字的左右上下留白才會完全相等
+.hud-count, .tab-count { box-sizing: border-box; display: flex; align-items: center; justify-content: center; position: absolute; font: 400 12px/1 'Fusion Pixel TC', 'DotGothic16', monospace; letter-spacing: 0; text-indent: 0; white-space: nowrap; pointer-events: none;
+  background: var(--yellow); color: var(--ink); border: 2px solid var(--ink); }
+.hud-count { top: -8px; right: -8px; min-width: 21px; height: 21px; padding: 0 3px 1px 4px; }
 .hud-search-btn { display: none; }
 .hud-search-row { padding: 8px var(--gutter) 10px; border-top: 2px solid var(--line); }
 .px-icon { display: inline-block; flex: none; background: currentColor; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; image-rendering: pixelated; }
@@ -71,7 +75,7 @@ main { flex: 1; outline: none; min-height: calc(100svh - var(--hud-h)); }
     display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bar-bg); border-top: 3px solid var(--ink); box-shadow: 0 -3px 0 var(--line);
     a { position: relative; display: grid; place-items: center; align-content: center; gap: 2px; color: var(--muted); font-size: 12px; font-family: var(--f-dot); &.active { color: var(--hi); } &:hover { text-decoration: none; } }
   }
-  .tab-count { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 3px; display: grid; place-items: center; background: var(--pink); color: #fff; border: 2px solid var(--ink); font-family: var(--f-px); font-size: 8px; }
+  .tab-count { top: 5px; left: calc(50% + 5px); min-width: 19px; height: 19px; padding: 0 2px 1px 3px; }
 }
 
 /* ------------------------------------------------------------ 皮可按鈕 */
