@@ -1,16 +1,30 @@
 // 機甲館、太空館、扭蛋館：Blender 實景圖（頁首與開場）。圖是 16:9，用容器查詢單位讓整個圖層組「cover」，
 // 並把主體（--fx，畫面上的橫向位置）對齊容器的同一個比例；疊在上面的燈光細節用百分比定位，跟圖上的位置永遠對得上
 .plate-stage, .plate-intro { container-type: size; overflow: hidden; background: #07090c; }
-.is-mecha { --fx: 70%; --px: 76%; --fy: 22%; --eye-l: 61.25%; --eye-t: 22.963%; --eye-w: 21.6667%; --eye-h: 43.7037%; }
+.is-mecha { --fx: 64%; --px: 64%; --fy: 22%; --eye-l: 53.75%; --eye-t: 34.0741%; --eye-w: 18.75%; --eye-h: 32.5926%;
+  // 出庫後（頁首）：機甲走到前面、變大，主體位置與眼睛裁切跟著換
+  --eye2-l: 57.9167%; --eye2-t: 15.5556%; --eye2-w: 23.3333%; --eye2-h: 40%; }
+.plate-stage.is-mecha { --fx: 68%; --px: 68%; --fy: 16%; }
 .is-space { --fx: 68%; --px: 68%; --fy: 4%; --eye-l: 62.9167%; --eye-t: .7407%; --eye-w: 20%; --eye-h: 94.0741%; --sun-x: 55.27%; --sun-y: 49.97%; --bcn-x: 80.53%; --bcn-y: 2.16%; }
 .is-gacha { --fx: 66%; --px: 67%; --fy: 20%; --eye-l: 56.6667%; --eye-t: 22.2222%; --eye-w: 22.9167%; --eye-h: 72.5926%; --neon-x: 41.4%; --neon-y: 29.2%; }
 // --fy：頁首比 16:9 扁、上下要裁掉時，以畫面上這個高度為準對齊（太空館的火箭頭在很上面，往上對齊才不會被切掉）
 .ps-frame, .pi-frame { position: absolute; left: var(--fx); top: var(--fy, 50%); width: max(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; translate: calc(-1 * var(--fx)) calc(-1 * var(--fy, 50%));
-  > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+  > img, > video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
   > i, > span { position: absolute; pointer-events: none; }
   // 主體的燈：裁切小圖疊回它在 1920×1080 原圖上的位置
   > .ps-eye, > .pi-eye { inset: auto; left: var(--eye-l); top: var(--eye-t); width: var(--eye-w); height: var(--eye-h); }
 }
+// 機甲館頁首是「出庫後」的位置：眼睛的裁切小圖用另一組座標
+.plate-stage.is-mecha .ps-frame > .ps-eye { left: var(--eye2-l); top: var(--eye2-t); width: var(--eye2-w); height: var(--eye2-h); }
+// 出庫影片：跟底圖同一個 16:9 框，播完淡出，露出一模一樣的最後畫面（end-full＋會呼吸的眼睛）
+.ps-walk { object-fit: cover; opacity: 1; transition: opacity .6s ease; background: transparent; }
+.ps-walk.done { opacity: 0; }
+// 感測器眼光暈（一般混合：中心淡青、往外很快變透明），位置是出庫後護目鏡的中心
+.is-mecha .ps-glow { position: absolute; left: 68.3%; top: 28.9%; width: 11%; aspect-ratio: 2.4 / 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(150, 228, 255, .42) 0%, rgba(90, 200, 255, .16) 38%, rgba(90, 200, 255, .04) 58%, rgba(90, 200, 255, 0) 72%);
+  animation: ps-glow-in .8s ease-out both, ps-eye 3.4s ease-in-out .8s infinite; }
+@keyframes ps-glow-in { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .is-mecha .ps-glow { animation: none; } }
 // 直式畫面（手機開場）：把主體放在畫面正中間，不然只看得到一半
 @container (max-aspect-ratio: 1 / 1) { .ps-frame, .pi-frame { left: 50%; translate: calc(-1 * var(--px)) calc(-1 * var(--fy, 50%)); } }
 
@@ -28,8 +42,11 @@
 .ps-flicker { opacity: 0; animation: ps-flicker 11s linear infinite; }
 @keyframes ps-flicker { 0%, 71% { opacity: 0; } 71.4% { opacity: .42; } 71.9% { opacity: .05; } 72.4% { opacity: .3; } 73.2%, 100% { opacity: 0; } }
 // 右上角旋轉的紅色警示燈（一般混合：中心偏亮的暖紅，往外很快變透明，看起來跟 screen 幾乎一樣）
-.is-mecha .ps-beacon, .is-mecha .pi-beacon { left: 98.4%; top: 1.8%; width: 16%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+.is-mecha .ps-beacon, .is-mecha .pi-beacon { left: 88.4%; top: 13.9%; width: 13%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 120, 90, .55) 0%, rgba(255, 60, 30, .2) 26%, rgba(255, 40, 20, .06) 44%, rgba(255, 30, 10, 0) 62%); }
+// 左邊塔架上的第二顆警示燈（鏡頭往後拉之後入鏡）：跟右邊錯開半拍
+.is-mecha .ps-beacon.b2, .is-mecha .pi-beacon.b2 { left: 28.73%; top: 2.63%; width: 11%; }
+.is-mecha .ps-beacon.b2 { animation-delay: -.55s; }
 .ps-beacon { animation: beacon 1.15s linear infinite; }
 @keyframes beacon { 0%, 100% { opacity: .15; transform: scale(.85); } 40% { opacity: 1; transform: scale(1.05); } 70% { opacity: .35; } }
 // 門口的光霧慢慢飄
