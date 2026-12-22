@@ -34,7 +34,7 @@ const SPARK = ([[57.5, 26], [76, 21], [56.5, 47], [77.5, 44], [63, 16.5], [70.5,
 
 function Extras({ hall, p }: { hall: PlateHall; p: string }) {
   const dust = <span className={`${p}-dust`}>{DUST[hall].map((d, i) => <b key={i} style={{ left: `${d.x}%`, top: `${d.y}%`, animationDuration: `${d.d}s`, animationDelay: `${d.s}s` }} />)}</span>
-  if (hall === 'mecha') return <><i className={`${p}-beacon`} /><i className={`${p}-haze`} />{dust}</>
+  if (hall === 'mecha') return <><i className={`${p}-beacon`} /><i className={`${p}-beacon b2`} /><i className={`${p}-haze`} />{dust}</>
   if (hall === 'space') return (
     <>
       <span className={`${p}-stars`}>{STARS.map((s, i) => <b key={i} className={s.b ? 'big' : undefined} style={{ left: `${s.x}%`, top: `${s.y}%`, animationDuration: `${s.d}s`, animationDelay: `${s.s}s` }} />)}</span>
@@ -53,26 +53,61 @@ function Extras({ hall, p }: { hall: PlateHall; p: string }) {
   )
 }
 
-function Layers({ hall, size }: { hall: PlateHall; size?: number }) {
+/** 機甲館頁首：開場結束後播一次「出庫」影片（線纜脫離收回、夾臂退開、往前走兩步），播完停在 end-* 那組圖上 */
+const WALK_KEY = 'ptt:walk:mecha'
+function walkWanted() {
+  try { if (sessionStorage.getItem(WALK_KEY) === '1') return false } catch { /* 忽略 */ }
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false
+  const c = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  return !c?.saveData
+}
+function Walk({ play, onEnd }: { play: boolean; onEnd: () => void }) {
+  const v = useRef<HTMLVideoElement>(null)
+  const [state, setState] = useState<'wait' | 'run' | 'done'>('wait')
+  const end = useRef(onEnd); end.current = onEnd
+  useEffect(() => {
+    const el = v.current; if (!el || !play || state !== 'wait') return
+    try { sessionStorage.setItem(WALK_KEY, '1') } catch { /* 忽略 */ }
+    setState('run')
+    el.play().catch(() => { setState('done'); end.current() })   // 不能自動播放（省電模式等）：直接停在最後畫面
+  }, [play, state])
+  const finish = () => { setState('done'); window.setTimeout(() => end.current(), 600) }
+  return (
+    <video ref={v} className={`ps-walk${state === 'done' ? ' done' : ''}`} muted playsInline preload="auto" disablePictureInPicture
+      poster="/mecha/walk-poster.webp" onEnded={finish} onError={finish} aria-hidden tabIndex={-1}>
+      {/* WebM（VP9）比較小，支援的瀏覽器先用；舊版 iOS 退回 MP4（H.264） */}
+      <source src="/mecha/walk-720.webm" type="video/webm" />
+      <source src="/mecha/walk-720.mp4" type="video/mp4" />
+    </video>
+  )
+}
+
+function Layers({ hall, size, play }: { hall: PlateHall; size?: number; play?: boolean }) {
   const intro = size != null
   const p = intro ? 'pi' : 'ps'
   const src = (n: string) => (intro ? fixed(hall, n, size) : set(hall, n))
+  // 機甲館頁首用出庫後的位置（end-*）；開場、其他館照舊
+  const hn = (n: string) => (!intro && hall === 'mecha' ? 'end-' + n : n)
+  const [walk, setWalk] = useState(() => !intro && hall === 'mecha' && walkWanted())
   return (
     <div className={`${p}-frame`}>
       {intro && <img className="pi-dark" {...src('dark')} alt="" decoding="async" />}
       {intro && <img className="pi-half" {...src('half')} alt="" decoding="async" />}
-      <img className={`${p}-base`} {...src('full')} alt="" decoding="async" fetchPriority={intro ? 'auto' : 'high'} />
+      <img className={`${p}-base`} {...src(hn('full'))} alt="" decoding="async" fetchPriority={intro ? 'auto' : 'high'} />
       {/* 主體的燈：同一個場景多開燈算的裁切小圖，疊在原位淡入淡出（一般混合）。檔名跟著底圖的尺寸，srcset 寫法一樣，瀏覽器就會挑到同一級 */}
-      <img className={`${p}-eye`} {...src('eye')} alt="" decoding="async" />
-      {!intro && hall === 'mecha' && <img className="ps-flicker" {...set(hall, 'dark')} alt="" decoding="async" loading="lazy" />}
+      <img className={`${p}-eye`} {...src(hn('eye'))} alt="" decoding="async" />
+      {!intro && hall === 'mecha' && <img className="ps-flicker" {...set(hall, hn('dark'))} alt="" decoding="async" loading="lazy" />}
+      {walk && <Walk play={!!play} onEnd={() => setWalk(false)} />}
+      {/* 感測器眼的光暈：出庫影片播完才出現，跟眼睛同一個呼吸節奏 */}
+      {!intro && hall === 'mecha' && !walk && <i className="ps-glow" />}
       <Extras hall={hall} p={p} />
     </div>
   )
 }
 
 /** 頁首的實景（取代畫布版） */
-export function PlateScene({ hall }: { hall: PlateHall }) {
-  return <div className={`plate-stage hall-scene is-${hall}`} aria-hidden><Layers hall={hall} /></div>
+export function PlateScene({ hall, play = true }: { hall: PlateHall; play?: boolean }) {
+  return <div className={`plate-stage hall-scene is-${hall}`} aria-hidden><Layers hall={hall} play={play} /></div>
 }
 
 const HUD: Record<PlateHall, [string, string]> = {
@@ -92,6 +127,7 @@ const CUES: Record<PlateHall, [number, Sfx][]> = {
 /** 預先把開場要用的圖解碼好才開始播：不會播到一半圖才跑出來 */
 function preload(hall: PlateHall, size: number): Promise<void> {
   const files = ['dark', 'half', 'full', 'eye'].map((n) => `/${hall}/${n}-${size}.webp`)
+  if (hall === 'mecha') files.push('/mecha/walk-poster.webp')
   return Promise.all(files.map((f) => { const i = new Image(); i.src = f; return i.decode().catch(() => {}) })).then(() => {})
 }
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))

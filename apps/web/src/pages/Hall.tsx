@@ -68,7 +68,7 @@ function HallPage({ hall }: { hall: HallId }) {
         : <HallIntro hall={hall} onDone={() => setIntro(false)} onReveal={() => setArrive(true)} pageReady={!meta.loading && !list.loading} />)}
 
       <header className={arrive ? 'hall-hero arrive' : 'hall-hero'}>
-        {isPlateHall(hall) ? <PlateScene hall={hall} /> : <HallScene hall={hall} />}
+        {isPlateHall(hall) ? <PlateScene hall={hall} play={arrive || !intro} /> : <HallScene hall={hall} />}
         <div className="hall-hero-inner">
           <Crumbs items={[{ label: '地圖', to: '/' }, { label: info.name }]} />
           <small className="hall-en">{info.en}</small>
