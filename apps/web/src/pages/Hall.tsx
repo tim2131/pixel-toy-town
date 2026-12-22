@@ -75,7 +75,7 @@ function HallPage({ hall }: { hall: HallId }) {
           <h1 className="hall-title">{info.name}<span>{info.place}</span></h1>
           <p className="hall-desc">{info.desc}</p>
           <div className="hall-hero-actions">
-            {kuji ? <a className="btn btn-gold" href="#kuji">抽{info.name}一番賞・剩 {kuji.left} 籤</a>
+            {kuji ? <a className="btn btn-gold" href="#kuji">{kuji.left > 0 ? `抽${info.name}一番賞・剩 ${kuji.left} 籤` : `${info.name}一番賞已完抽・看獎項`}</a>
               : meta.loading && <span className="btn btn-gold btn-ph" aria-hidden>抽{info.name}一番賞・剩 00 籤</span>}
             <button type="button" className="btn btn-ghost" onClick={pico.open}>叫皮可幫我挑</button>
           </div>

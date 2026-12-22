@@ -4,7 +4,7 @@ import { lossGen, newCanvas } from './canvasLoss'
 import { rng } from '../pixel/grid'
 import { buildCity, type Fire } from './kaijuCity'
 import { drawBits, drawHouse, drawHouseDust, makeHouse, type House } from './kaijuHouse'
-import { drawKaijuSprite, kaijuMeta, kaijuSpriteSettled, kaijuTailSeq, loadKaijuSprite, type SpriteHit } from './kaijuSprite'
+import { drawKaijuSprite, kaijuMeta, kaijuSpriteFailed, kaijuTailSeq, loadKaijuSprite, type KaijuTone, type SpriteHit } from './kaijuSprite'
 import { drawTailStrips, TAIL_PIVOT_PT, TAIL_SEGS, tailSpan, drawKaijuBody, drawKaijuGlow, drawTailCloseup, idlePose, makeKaijuArt, type KaijuArt } from './kaijuPaint'
 
 type Ctx = CanvasRenderingContext2D
@@ -216,7 +216,7 @@ function bgLayer(L: Layers, draw: (g: Ctx) => void) {
   draw(g)
   return c
 }
-/** 預先調色好的圖層（只算一次）：城市照舊新聞片調色，巨獸畫在調色之後，保留動漫上色 */
+/** 預先調色好的圖層（只算一次）：城市照舊新聞片調色，巨獸畫在調色之後，用自己的日夜調色 */
 const GRADED = new WeakMap<object, Map<HTMLCanvasElement, HTMLCanvasElement>>()
 function graded(L: Layers, src: HTMLCanvasElement) {
   let m = GRADED.get(L); if (!m) GRADED.set(L, (m = new Map()))
@@ -232,7 +232,7 @@ function graded(L: Layers, src: HTMLCanvasElement) {
 }
 /** 影格版的白眼冷光（調色之後才畫，才不會被壓暗） */
 function spriteEye(ctx: Ctx, e: SpriteHit, t: number, boost = 1) {
-  const r = 26 * e.s, f = (0.85 + Math.sin(t / 330) * 0.08) * Math.min(1.35, boost)
+  const r = 20 * e.s, f = (0.85 + Math.sin(t / 330) * 0.08) * Math.min(1.35, boost)
   const g = ctx.createRadialGradient(e.ex, e.ey, 0, e.ex, e.ey, r)
   g.addColorStop(0, `rgba(245,248,255,${Math.min(0.85, 0.6 * f)})`); g.addColorStop(0.3, `rgba(220,230,245,${0.22 * f})`); g.addColorStop(1, 'rgba(200,210,230,0)')
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(e.ex - r, e.ey - r, r * 2, r * 2); ctx.restore()
@@ -270,7 +270,7 @@ function heroTimeline(t: number, w: number, dw: number) {
   const smoke = wt > cycle - 2500 ? ease((wt - (cycle - 2500)) / 2500) : wt < 2500 && ht > cycle ? 1 - ease(wt / 2500) : 0
   const [f0, f1] = M?.fireWin ?? [3700, 5900]
   const beam = lt >= f0 && lt < f1 ? (lt - f0) / (f1 - f0) : -1
-  return { anim: 'hero' as const, ms: ht, kx, smoke, beam, lt, since }
+  return { anim: 'hero' as const, ms: ht, kx, smoke, beam, lt, since, fire: [f0, f1] as const }
 }
 
 /** 火柱：從嘴巴掃向城市，外層橘色光暈、中層火焰、核心白熱；沿路有亂流和飛散的火星 */
@@ -341,17 +341,21 @@ function drawHits(ctx: Ctx, t: number, sc: number) {
   ctx.restore()
 }
 
+/** 巨獸的調色：白天是煙塵裡的舊新聞片色調；夜裡壓暗，越靠近燃燒的街道越紅 */
+const TONE_DAY: KaijuTone = { mul: ['rgb(224,214,196)', 'rgb(214,200,178)', 'rgb(206,188,160)'], haze: '176,166,148', hazeTop: 0, hazeBottom: 0.34 }
+const TONE_NIGHT: KaijuTone = { mul: ['rgb(196,182,170)', 'rgb(214,162,120)', 'rgb(232,140,78)'], haze: '46,30,20', hazeTop: 0, hazeBottom: 0.36 }
+
 export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   ensureLayers(L)
   const { w, h } = L
   // 仰角構圖：腳踩在中景建築後面（畫面底下），頭頂一定留在頁首畫面裡、不會被導覽列切到
-  const kb = h * 1.18, top = h * 0.07
+  const kb = h * 1.25, top = h * 0.06
   const M = kaijuMeta()
   const dwGuess = M ? ((kb - top) / M.foot) * (M.w / M.h) : h
   const tl = heroTimeline(t, w, dwGuess)
   const kx = tl.kx, s = Math.min((kb - top) / (HEAD_TOP * 330), (w * 0.9) / 330)
   let ang: number[] = [0, 0]
-  // 天空、遠景、霧、探照燈、巨獸背後的火光煙，全部畫在半解析度的背景畫布上並調色（巨獸之後才畫，保留動漫上色）
+  // 天空、遠景、霧、探照燈、巨獸背後的火光煙，全部畫在半解析度的背景畫布上並調色（巨獸之後才畫，用自己的日夜調色）
   ctx.drawImage(bgLayer(L, (g) => {
     sky(g, w, h, t)
     g.drawImage(L.far, 0, 0)
@@ -371,8 +375,8 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   const lit = Math.max(0, 1 - Math.abs(ang[1] - kAng) * 4)
   const pose = idlePose(t)
   loadKaijuSprite()
-  const sp = drawKaijuSprite(ctx, kx, top, kb, tl.anim, tl.ms)
-  if (!sp && kaijuSpriteSettled()) drawKaijuBody(ctx, L.art, kx, kb, s, pose, lit)
+  const sp = drawKaijuSprite(ctx, kx, top, kb, tl.anim, tl.ms, DAY ? TONE_DAY : TONE_NIGHT)
+  if (!sp && kaijuSpriteFailed()) drawKaijuBody(ctx, L.art, kx, kb, s, pose, lit)
   // 走到底時被濃煙吞沒、再從煙裡走出來
   if (tl.smoke > 0.01) {
     const cy = top + (kb - top) * 0.32
@@ -407,22 +411,26 @@ export function kaijuRealHero(ctx: Ctx, L: Layers, t: number) {
   windowFires(ctx, L.fires, t)
   // 噴火：火柱從嘴巴「順著頭朝的方向」噴出去，頭抬起來火就掃向遠方；打中的地方爆炸、起火、冒煙
   const sc = sp ? Math.max(0.5, sp.s * 1.1) : Math.max(0.5, s)
-  if (tl.beam >= 0 && sp) {
+  // 影格還沒解開、暫時停在舊的那一格時（很慢的裝置），火柱跟著「畫面上那一格」走：身體已經冷卻就不會還在噴火
+  let beam = tl.beam
+  const fw = 'fire' in tl ? tl.fire : undefined
+  if (sp && fw && Math.abs(sp.at - tl.lt) > 260) { const [f0, f1] = fw; beam = sp.at >= f0 && sp.at < f1 ? (sp.at - f0) / (f1 - f0) : -1 }
+  if (beam >= 0 && sp) {
     // 從嘴巴沿著 sp.ang 射出去，打在街道那一條地面線上（太平的時候就打到畫面左邊外面的遠方）
-    const gy = h * 0.74 + Math.sin(tl.beam * 9) * h * 0.015
+    const gy = h * 0.74 + Math.sin(beam * 9) * h * 0.015
     const dx = Math.cos(sp.ang), dy = Math.max(0.06, Math.sin(sp.ang))
     const reach = (gy - sp.my) / dy
     const tx = Math.max(-w * 0.3, sp.mx + dx * reach), ty = sp.my + dy * ((tx - sp.mx) / (dx || -1e-3))
     // 整個畫面被火光照亮
     ctx.save(); ctx.globalCompositeOperation = 'screen'
     const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, h * 0.9)
-    const a = 0.35 * Math.min(1, tl.beam / 0.1) * Math.min(1, (1 - tl.beam) / 0.15)
+    const a = 0.35 * Math.min(1, beam / 0.1) * Math.min(1, (1 - beam) / 0.15)
     g.addColorStop(0, `rgba(255,150,60,${a})`); g.addColorStop(1, 'rgba(255,100,30,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.restore()
-    fireBeam(ctx, sp.mx, sp.my, tx, ty, sc, tl.beam, t)
+    fireBeam(ctx, sp.mx, sp.my, tx, ty, sc, beam, t)
     if (tx > 0 && t - lastHitAt > 90) { lastHitAt = t; HITS.push({ x: tx + (Math.random() - 0.5) * 30 * sc, y: ty + Math.random() * h * 0.04, t, r: 0.7 + Math.random() * 0.6 }); if (HITS.length > 90) HITS.shift() }
   }
   drawHits(ctx, t, sc)
-  if (sp) spriteEye(ctx, sp, t, tl.beam >= 0 || tl.anim === 'roar' ? 1.5 : 1); else if (kaijuSpriteSettled()) drawKaijuGlow(ctx, kx, kb, s, pose, t)
+  if (sp) spriteEye(ctx, sp, t, beam >= 0 || tl.anim === 'roar' ? 1.5 : 1); else if (kaijuSpriteFailed()) drawKaijuGlow(ctx, kx, kb, s, pose, t)
   ash(ctx, w, h, t)
   film(ctx, L, t)
 }
@@ -516,7 +524,7 @@ export function kaijuRealIntro(ctx: Ctx, L: Layers, k: number, t: number) {
   const sx = (Math.random() - 0.5) * amp, sy = (Math.random() - 0.5) * amp * 0.7
   ctx.save(); ctx.translate(sx, sy)
   const dof = w > 600
-  // 背景（天空、遠景、中景、霧）畫在半解析度的畫布上並調色；之後畫的玩具舖與巨尾保持清晰、保留動漫上色
+  // 背景（天空、遠景、中景、霧）畫在半解析度的畫布上並調色；之後畫的玩具舖與巨尾保持清晰、不跟著背景調色
   ctx.drawImage(bgLayer(L, (g) => {
     sky(g, w, h, t)
     g.drawImage(dof ? blurred(L, 'far', 2.2) : L.far, 0, 0)

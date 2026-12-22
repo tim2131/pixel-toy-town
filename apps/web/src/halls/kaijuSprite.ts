@@ -6,7 +6,8 @@
  * - roar：現身時的咆哮 32 張（每秒 20 張、1.6 秒），結束的姿勢＝hero 第 0 張
  * - 開場掃尾（每秒 30 張）：只用尾巴那一層（身體一直在畫面外），尾巴畫在玩具舖前面；
  *   橫式螢幕與直式手機各有一套鏡頭（直式的鏡頭比較廣，手機上看得到整段尾巴，不會只剩背棘特寫）
- * 全部是 3D 模型算出來、再做成 2D 動漫上色（乾淨的明暗色塊＋描線；牙齒、爪子、趾甲另外畫成象牙白）
+ * 全部是寫實材質的 3D 算圖（鱗片皮膚、琥珀色半透光背棘、牙爪各自的材質）；日夜的明暗由網頁端調色
+ * 噴火前先蓄熱：背棘從尾巴往脖子一節一節亮起，接著喉嚨發光，噴完再慢慢冷卻（時間對齊 manifest 的 fireWin）
  * 每一格都附上白眼、嘴巴、下顎關節、兩腳在畫面上的位置（Blender 算出來的）：火柱一定從嘴裡、順著頭的方向噴出來。
  * 模型：〈Tyrant King - Tyrannosaurus〉by Marcel Schanz、手臂取自〈Muscular Lizardman〉by Roch（皆為 Sketchfab，CC BY 4.0），改造成原創的荒頸獸
  */
@@ -41,7 +42,8 @@ type Manifest = {
   tailP?: TailSet
 }
 type TailSet = { w: number; h: number; first: number; end: number; fps: number; gx: number; gy: number; cut: number; lead: number[][] }
-const BASE = '/kaiju/'
+const BASE = '/kaiju/', VER = 6          // 換整套影格時 VER 加一：檔名不變，網址帶版本，瀏覽器不會拿到舊圖
+const url = (name: string) => `${BASE}${name}?v=${VER}`
 type Frame = ImageBitmap | HTMLImageElement
 let M: Manifest | null = null
 /**
@@ -58,7 +60,7 @@ const BLOBS = new Map<string, Promise<Blob>>()
 function getBlob(name: string, low = false): Promise<Blob> {
   let p = BLOBS.get(name)
   if (!p) {
-    p = fetch(BASE + name, low ? ({ priority: 'low' } as RequestInit) : undefined).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+    p = fetch(url(name), low ? ({ priority: 'low' } as RequestInit) : undefined).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
     p.catch(() => BLOBS.delete(name))
     BLOBS.set(name, p)
   }
@@ -92,7 +94,7 @@ function blobOf(q: Seq, i: number): Promise<Blob> {
 /** 解一張 */
 async function decodeOne(q: Seq, i: number) {
   q.busy.add(i); decoding++
-  try { if (hold) await unhold; q.bm[i] = await decode(blobOf(q, i), BASE + q.name(i), q.w, q.h, q.scale) } catch { /* 解不開就留空，畫的時候用前一張 */ } finally { q.busy.delete(i); decoding-- }
+  try { if (hold) await unhold; q.bm[i] = await decode(blobOf(q, i), url(q.name(i)), q.w, q.h, q.scale) } catch { /* 解不開就留空，畫的時候用前一張 */ } finally { q.busy.delete(i); decoding-- }
 }
 /** 邊播邊解：同時最多 3 張在解，避免一口氣塞爆 */
 function want(q: Seq, i: number) {
@@ -114,21 +116,25 @@ async function prefetch(q: Seq, from: number, count: number) {
   await Promise.all([worker(), worker(), worker()])
 }
 /** 播到第 i 張：往後排解碼、釋放已經播過的（只留後面 AHEAD 張和前面 2 張） */
-function keepWindow(q: Seq, i: number) {
+function keepWindow(q: Seq, i: number, shown: number) {
   for (let k = 0; k < AHEAD; k++) want(q, (i + k) % q.n)
   // 下載比解碼再往前多抓一段（每往前播一格，最多只多發一個請求）
   if (!q.keepAll) for (let k = AHEAD; k < AHEAD * 2; k++) blobOf(q, (i + k) % q.n)
   if (q.keepAll) return
   for (let j = 0; j < q.n; j++) {
     const d = (j - i + q.n) % q.n
-    if (d > AHEAD && d < q.n - 2 && q.bm[j]) { const f = q.bm[j]!; if ('close' in f) f.close(); q.bm[j] = null }
+    if (j !== shown && d > AHEAD && d < q.n - 2 && q.bm[j]) { const f = q.bm[j]!; if ('close' in f) f.close(); q.bm[j] = null }
   }
 }
-/** 第 i 張還沒解好時：用往前最近一張已經解好的（停一格，不會空白閃一下） */
-function frameAt(q: Seq, i: number): Frame | null {
-  keepWindow(q, i)
-  for (let k = 0; k < q.n; k++) { const f = q.bm[(i - k + q.n) % q.n]; if (f) return f }
-  return null
+/**
+ * 第 i 張還沒解好時：用往前最近一張已經解好的（停一格，不會空白閃一下）。
+ * 正在顯示的那一張一定留著，等下一張解好才釋放：慢的手機解碼追不上播放時只會變成少幾格，不會整隻不見。
+ */
+function frameAt(q: Seq, i: number): { f: Frame; i: number } | null {
+  let hit: { f: Frame; i: number } | null = null
+  for (let k = 0; k < q.n; k++) { const j = (i - k + q.n) % q.n, f = q.bm[j]; if (f) { hit = { f, i: j }; break } }
+  keepWindow(q, i, hit ? hit.i : -1)
+  return hit
 }
 let heroOk = false, roarOk = false
 const tailT: (Frame | null)[] = []
@@ -164,22 +170,22 @@ async function loadSeq(name: (i: number) => string, n: number, w: number, h: num
   gets.forEach((g) => g.catch(() => {}))
   const r: (Frame | null)[] = Array(n).fill(null)
   let next = 0
-  const worker = async () => { while (next < n) { const i = next++; r[i] = await decode(gets[i], BASE + name(i), w, h, scale).catch(() => null) } }
+  const worker = async () => { while (next < n) { const i = next++; r[i] = await decode(gets[i], url(name(i)), w, h, scale).catch(() => null) } }
   await Promise.all(Array.from({ length: Math.min(conc, n) }, worker))
   for (let i = 0; i < n; i++) if (!r[i]) r[i] = r[i - 1] ?? r.slice(i + 1).find((x) => x) ?? null
   if (r.some((x) => !x)) throw new Error('frames')
   return r as Frame[]
 }
-const getManifest = () => (manifestP ??= fetch(BASE + 'manifest.json')
+const getManifest = () => (manifestP ??= fetch(url('manifest.json'))
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error('manifest'))))
-  .then((m: Manifest) => { if (m.v !== 5) throw new Error('manifest version'); M = m; return m })
+  .then((m: Manifest) => { if (m.v !== VER) throw new Error('manifest version'); M = m; return m })
   .catch(() => null))
 /** 頁首巨獸實際會畫多大（裝置像素）：影格只解到這個大小就好 */
 function heroScale(m: Manifest) {
   if (typeof window === 'undefined') return 1
   const hh = document.querySelector('.hall-hero')?.getBoundingClientRect().height || window.innerHeight * 0.58
   const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_600_000 / Math.max(1, window.innerWidth * hh)))
-  return Math.min(1, Math.max(0.4, (hh * 1.13 * dpr * 1.08) / m.h))
+  return Math.min(1, Math.max(0.4, (hh * 1.28 * dpr * 1.08) / m.h))
 }
 /** 開場掃尾的影格：開場要等它（免得尾巴還沒載到就掃過去）；播完會釋放，下次開場再重新解碼（瀏覽器已經快取，很快） */
 export function loadKaijuTail(): Promise<void> {
@@ -248,6 +254,8 @@ export function prefetchKaijuFiles() {
 let settled = false
 /** 影格下載已經結束（成功或失敗）：失敗時才退回程式畫的巨獸；還在下載時什麼都不畫（不白算、也不會先閃一隻不一樣的） */
 export const kaijuSpriteSettled = () => settled
+/** 真的一張都載不到（離線、檔案被擋）：這時才退回程式畫的巨獸；只是還沒解好的話不換，免得閃一隻不一樣的 */
+export const kaijuSpriteFailed = () => settled && !heroOk && !roarOk
 export const kaijuSpriteReady = () => !!M && (heroOk || roarOk)
 /** 走路速度、循環長度、噴火時段等（還沒載到 manifest 時回傳 null） */
 export const kaijuMeta = () => M
@@ -255,13 +263,38 @@ export const kaijuMeta = () => M
 export const kaijuTailSeq = () => (tailSet && tailT.length === tailSet.end ? { tail: tailT, n: tailSet.end, ...tailSet } : null)
 
 /** ang＝火柱方向（畫面座標的弧度，0＝往右、π/2＝往下）：順著這一格頭朝的方向（下顎關節→嘴巴），再往下偏 beamBias 度 */
-export type SpriteHit = { ex: number; ey: number; mx: number; my: number; ang: number; s: number; dw: number; feet: [number, number, number, number] }
+export type SpriteHit = { ex: number; ey: number; mx: number; my: number; ang: number; s: number; dw: number; feet: [number, number, number, number]; /** 實際畫出來的那一格在循環裡的時間（毫秒） */ at: number }
+
+/**
+ * 融入場景的調色（寫實影格是用中性的天光算的，日、夜共用同一套檔案）：
+ * mul＝由上到下的光色（相乘）、haze＝越靠近地面越濃的空氣透視（蓋在巨獸身上，不影響透明的地方）
+ */
+export type KaijuTone = { mul: [string, string, string]; haze: string; hazeTop: number; hazeBottom: number }
+let toneC: HTMLCanvasElement | null = null
+function toned(im: Frame, dw: number, dh: number, t: KaijuTone, k: number): HTMLCanvasElement | null {
+  const w = Math.max(1, Math.round(Math.min(im.width, dw * k))), h = Math.max(1, Math.round((w * dh) / dw))
+  const c = (toneC ??= document.createElement('canvas'))
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h }
+  const g = c.getContext('2d')
+  if (!g || (g as Ctx & { isContextLost?: () => boolean }).isContextLost?.()) return null
+  g.globalAlpha = 1; g.globalCompositeOperation = 'copy'; g.imageSmoothingQuality = 'high'
+  g.drawImage(im, 0, 0, w, h)
+  const m = g.createLinearGradient(0, 0, 0, h)
+  m.addColorStop(0, t.mul[0]); m.addColorStop(0.45, t.mul[1]); m.addColorStop(1, t.mul[2])
+  g.globalCompositeOperation = 'multiply'; g.fillStyle = m; g.fillRect(0, 0, w, h)
+  const a = g.createLinearGradient(0, 0, 0, h)
+  a.addColorStop(0.28, `rgba(${t.haze},${t.hazeTop})`); a.addColorStop(0.72, `rgba(${t.haze},${t.hazeBottom})`)
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = a; g.fillRect(0, 0, w, h)
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0, w, h)
+  g.globalCompositeOperation = 'source-over'
+  return c
+}
 
 /**
  * 畫巨獸：頭頂對齊 top、腳底對齊 foot（可以在畫面外），身體中心在 cx。
  * anim＝'hero' 時 ms 是循環裡的時間；'roar' 時 ms 是咆哮開始後經過的時間（播完停在最後一張＝hero 第 0 張的姿勢）。
  */
-export function drawKaijuSprite(ctx: Ctx, cx: number, top: number, foot: number, anim: KaijuAnim, ms: number): SpriteHit | null {
+export function drawKaijuSprite(ctx: Ctx, cx: number, top: number, foot: number, anim: KaijuAnim, ms: number, tone?: KaijuTone): SpriteHit | null {
   if (!M) return null
   let kind: KaijuAnim = anim
   let i: number
@@ -269,14 +302,17 @@ export function drawKaijuSprite(ctx: Ctx, cx: number, top: number, foot: number,
   else if (kind === 'hero') { const n = M.n.hero; i = ((Math.floor((ms / 1000) * M.fps.hero) % n) + n) % n }
   else { const n = M.n.roar; i = Math.min(n - 1, Math.max(0, Math.floor((ms / 1000) * M.fps.roar))) }
   const q = seqs[kind]
-  const im = q ? frameAt(q, i) : null
-  if (!im) return null
+  const hit = q ? frameAt(q, i) : null
+  if (!hit) return null
+  const im = hit.f
+  i = hit.i   // 眼睛的光、火柱的起點要對到「實際畫出來的那一格」
   const dh = (foot - top) / M.foot, dw = dh * (M.w / M.h)
   const x = cx - M.cx * dw, y = top
   // 影格通常是縮小畫的：用高品質縮放（不然牙齒、描線這種細小的黑白細節在移動時會一閃一閃）
   const q0 = ctx.imageSmoothingQuality, e0 = ctx.imageSmoothingEnabled
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(im, x, y, dw, dh)
+  const g = tone && toned(im, dw, dh, tone, (ctx.getTransform?.().a || 1))
+  ctx.drawImage(g || im, x, y, dw, dh)
   ctx.imageSmoothingQuality = q0; ctx.imageSmoothingEnabled = e0
   const [ex, ey] = M.eyes[kind][i], [mx, my] = M.mouths[kind][i], f = M.feet[kind][i]
   // 頭朝的方向：這一格和下一格之間依時間內插（影格每秒 15 張，火柱的轉動要更順）
@@ -290,5 +326,5 @@ export function drawKaijuSprite(ctx: Ctx, cx: number, top: number, foot: number,
   if (a1 - a0 > Math.PI) a1 -= 2 * Math.PI; else if (a0 - a1 > Math.PI) a1 += 2 * Math.PI
   // 巨獸面向左邊：往下偏＝角度往 π/2 轉（減掉 bias）
   const ang = a0 + (a1 - a0) * u - ((M.beamBias ?? 0) * Math.PI) / 180
-  return { ex: x + ex * dw, ey: y + ey * dh, mx: x + mx * dw, my: y + my * dh, ang, s: dh / 900, dw, feet: [x + f[0] * dw, y + f[1] * dh, x + f[2] * dw, y + f[3] * dh] }
+  return { ex: x + ex * dw, ey: y + ey * dh, mx: x + mx * dw, my: y + my * dh, ang, s: dh / 900, dw, feet: [x + f[0] * dw, y + f[1] * dh, x + f[2] * dw, y + f[3] * dh], at: (i / fps) * 1000 }
 }
