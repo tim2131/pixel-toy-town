@@ -76,8 +76,8 @@ function Walk({ play, onEnd }: { play: boolean; onEnd: () => void }) {
     <video ref={v} className={`ps-walk${state === 'done' ? ' done' : ''}`} muted playsInline preload="auto" disablePictureInPicture
       poster="/mecha/walk-poster.webp" onEnded={finish} onError={finish} aria-hidden tabIndex={-1}>
       {/* WebM（VP9）比較小，支援的瀏覽器先用；舊版 iOS 退回 MP4（H.264） */}
-      <source src="/mecha/walk-720.webm" type="video/webm" />
-      <source src="/mecha/walk-720.mp4" type="video/mp4" />
+      <source src="/mecha/walk-720.webm?v=2" type="video/webm" />
+      <source src="/mecha/walk-720.mp4?v=2" type="video/mp4" />
     </video>
   )
 }
