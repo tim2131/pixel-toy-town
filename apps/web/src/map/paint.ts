@@ -190,7 +190,7 @@ export function prop(g: Ctx, p: Prop, mode: Mode) {
     case 'board': box(g, x + 2, y - 2, w - 4, 18, '#7a4f2e', '#9c6a40', '#5a3a22'); r(g, x + 5, y + 1, w - 10, 12, '#f1e6c8'); for (let i = 0; i < 4; i++) r(g, x + 7, y + 3 + i * 3, w - 16 - (i % 2) * 8, 1, '#8a7a5a'); r(g, x + w - 12, y + 2, 5, 5, '#ff4fa3'); vline(g, x + 6, y + 16, 15, OUT); vline(g, x + w - 7, y + 16, 15, OUT); break
     case 'busstop':
       r(g, x, y + 2, w, 4, OUT); r(g, x + 1, y + 3, w - 2, 2, '#4ff0e0'); r(g, x + 2, y + 6, w - 4, h - 8, 'rgba(120,200,255,.18)'); vline(g, x + 2, y + 6, h - 6, OUT); vline(g, x + w - 3, y + 6, h - 6, OUT)
-      r(g, x + 6, y + h - 10, w - 12, 3, OUT); r(g, x + 7, y + h - 9, w - 14, 1, '#8a8fb0'); box(g, x + w - 14, y - 10, 10, 12, '#f4f1e8'); text3(g, 'BUS', x + w - 13, y - 7, '#1f6fb8'); break
+      r(g, x + 6, y + h - 10, w - 12, 3, OUT); r(g, x + 7, y + h - 9, w - 14, 1, '#8a8fb0'); box(g, x + w - 18, y - 10, 15, 12, '#f4f1e8'); text3(g, 'BUS', x + w - 16, y - 7, '#1f6fb8'); break
     case 'rubble':
       for (let i = 0; i < 9; i++) { const rx = x + (i * 7) % w, ry = y + 6 + ((i * 5) % 8); r(g, rx, ry, 6, 5, OUT); r(g, rx + 1, ry + 1, 4, 3, i % 2 ? '#7a6550' : '#5b4a3b'); px(g, rx + 1, ry + 1, '#a08a70') }
       g.strokeStyle = '#8a7a6a'; g.beginPath(); g.moveTo(x + 4, y + 8); g.lineTo(x + 2, y - 2); g.moveTo(x + w - 6, y + 9); g.lineTo(x + w - 3, y); g.stroke(); break

@@ -71,7 +71,7 @@ export const PROPS: Prop[] = [
   P('rub1', 'rubble', 6, 15, 2, 1), P('rub2', 'rubble', 19, 2, 2, 1), P('rub3', 'rubble', 26, 8, 2, 2),
   P('wreck', 'car_wreck', 3, 17, 2, 1), P('kpole1', 'pole', 6, 2, 1, 1), P('kpole2', 'pole', 21, 16, 1, 1),
   P('sb1', 'sandbag', 8, 16, 3, 1), P('sb2', 'sandbag', 17, 16, 3, 1), P('hh1', 'hedgehog', 1, 10), P('hh2', 'hedgehog', 21, 10),
-  P('sl1', 'searchlight', 12, 16), P('sl2', 'searchlight', 26, 16), P('crat1', 'crater', 2, 9, 2, 2, false), P('bike1', 'bike', 20, 17, 1, 1, false),
+  P('sl1', 'searchlight', 12, 16), P('sl2', 'searchlight', 26, 16), P('crat1', 'crater', 2, 9, 2, 2, false), P('bike1', 'bike', 20, 17, 1, 1, true),
   P('tram', 'tram', 0, 0, 6, 2, true, { say: ['燒焦的路面電車，車頭牌子還看得到「3 系統」。', '車廂裡有一隻玩具兵，好像在等下一班車。'] }),
   P('poster', 'poster', 8, 1, 5, 2, true, { say: ['布告欄上貼滿號外：「巨獸出沒・市民請往南避難」', '角落一張小紙條：「怪獸館照常營業。」'] }),
 
@@ -106,7 +106,7 @@ export const PROPS: Prop[] = [
   P('trash1', 'trash', 28, 13), P('bags1', 'bags', 35, 9, 1, 1), P('bags2', 'bags', 28, 34), P('trash2', 'trash', 35, 37),
   P('hyd1', 'hydrant', 42, 18), P('hyd2', 'hydrant', 19, 25), P('mail', 'mailbox', 57, 25), P('phone', 'phone', 28, 29, 1, 2),
   P('bench1', 'bench', 5, 25, 2, 1), P('bench2', 'bench', 50, 18, 2, 1),
-  P('pl3', 'planter', 12, 25, 1, 1, true, { v: 2 }), P('pl4', 'planter', 44, 18, 1, 1, true, { v: 1 }), P('bike2', 'bike', 57, 18, 1, 1, false, { v: 1 }), P('bike3', 'bike', 26, 25, 1, 1, false, { v: 2 }),
+  P('pl3', 'planter', 12, 25, 1, 1, true, { v: 2 }), P('pl4', 'planter', 44, 18, 1, 1, true, { v: 1 }), P('bike2', 'bike', 57, 18, 1, 1, true, { v: 1 }), P('bike3', 'bike', 26, 25, 1, 1, true, { v: 2 }),
   P('tree1', 'tree', 35, 29, 1, 1), P('tree2', 'tree', 28, 37, 1, 1), P('tree3', 'tree', 61, 25, 1, 1),
 
   // ---------- 地圖邊緣的街屋（填滿畫面，有霓虹與屋頂設備）
