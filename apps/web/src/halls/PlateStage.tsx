@@ -54,9 +54,9 @@ function Extras({ hall, p }: { hall: PlateHall; p: string }) {
 }
 
 /** 機甲館頁首：每次進館都播「出庫＋開火」影片（線纜脫離收回、夾臂退開、往前走兩步、轉身舉砲開火），播完停在 end-* 那組圖上；
- *  之後每隔約 10 秒從待命姿勢再開一次火，點機甲也會開火。畫面捲走或切到別的分頁時不播 */
+ *  之後每隔幾秒從待命姿勢再開一次火，點機甲也會開火。畫面捲走或切到別的分頁時不播 */
 const FIRE_FROM = 80 / 24      // 影片裡「走完站定、還沒舉砲」那一格：跟最後一格同姿勢，從這裡重播接得起來
-const FIRE_EVERY = 10000
+const FIRE_EVERY = 3000      // 收砲後停這麼久再開下一次火（毫秒）
 function walkWanted() {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false
   const c = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
