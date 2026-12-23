@@ -401,7 +401,8 @@ export function openWorld(start: { x: number; y: number }): World {
   world = restore(start) ?? { ride: makeRide(), actors: makeActors(), x: start.x, y: start.y, dir: 'up' }
   return world
 }
-/** 重新整理頁面也還在：存在這個分頁裡，關掉分頁就清空 */
+/** 離開網站再回來也還在（存在這個分頁裡）；按 F5 重新整理就把街道復原，只留下人偶站的位置 */
+const reloaded = () => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
 export function saveWorld() {
   if (!world) return
   const { ride: s, x, y, dir } = world
@@ -411,6 +412,7 @@ const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinit
 function restore(start: { x: number; y: number }): World | null {
   try {
     const d = JSON.parse(sessionStorage.getItem(KEY) ?? 'null'); if (!d) return null
+    if (reloaded()) { d.cars = []; d.bikes = []; d.bike = null }
     const ride = makeRide(), actors = makeActors()
     const x = num(d.x) && num(d.y) && walkable(d.x, d.y) ? d.x : start.x, y = x === d.x ? d.y : start.y
     // 腳踏車：三台都要對得上、位置站得住才用存的
