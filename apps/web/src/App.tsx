@@ -11,6 +11,7 @@ import Home from './pages/Home'
 import { Boot, shouldBoot } from './components/Boot'
 
 const Hall = lazy(() => import('./pages/Hall'))
+const Halls = lazy(() => import('./pages/Halls'))
 const Product = lazy(() => import('./pages/Product'))
 const Shop = lazy(() => import('./pages/Shop'))
 const KujiList = lazy(() => import('./pages/KujiList'))
@@ -60,6 +61,7 @@ export default function App() {
                   <Route path="/admin/*" element={<RequireLogin role="admin"><Admin /></RequireLogin>} />
                   <Route element={<Layout />}>
                     <Route index element={<Home />} />
+                    <Route path="halls" element={<Halls />} />
                     <Route path="hall/:hall" element={<Hall />} />
                     <Route path="p/:id" element={<Product />} />
                     <Route path="shop" element={<Shop />} />
