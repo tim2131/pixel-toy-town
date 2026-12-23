@@ -505,7 +505,8 @@ export function renderStatic(mode: Mode = 'night') {
   for (const b of BUILDINGS) items.push({ y: b.y + b.h, draw: () => HALLS[b.id](g, b) })
   // 館員會動（驚嘆號上下跳），不畫在靜態圖層，由 drawGuides 每格畫
   // 紅綠燈也不畫在靜態圖層：要跟車子排前後（下排的燈桿在車子前面），由 drawSignals 每格畫
-  for (const p of PROPS) if (p.kind !== 'guide' && p.kind !== 'signal') items.push({ y: p.y + p.h, draw: () => (BIG[p.kind] ? BIG[p.kind]!(g, p) : prop(g, p, mode)) })
+  // 腳踏車可以騎走，也不畫在靜態圖層，由 Town 每格畫
+  for (const p of PROPS) if (p.kind !== 'guide' && p.kind !== 'signal' && p.kind !== 'bike') items.push({ y: p.y + p.h, draw: () => (BIG[p.kind] ? BIG[p.kind]!(g, p) : prop(g, p, mode)) })
   items.sort((a, b) => a.y - b.y).forEach((i) => i.draw())
   r(g, CAT.x * T + 1, CAT.y * T + 14, 14, 2, OUT)
   // 怪獸區整區改成舊照片的褐色調

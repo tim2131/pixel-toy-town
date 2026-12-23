@@ -148,6 +148,15 @@ for (const [x, y] of CHASM) solid[y * W + x] = 1
 for (let x = 0; x < W; x++) { solid[x] = 1; solid[(H - 1) * W + x] = 1 }
 for (let y = 0; y < H; y++) { solid[y * W] = 1; solid[y * W + W - 1] = 1 }
 
+/** 腳踏車（可以騎走）：畫面和碰撞都由 ride.ts 管，不畫在靜態圖層 */
+export interface BikeSpot { id: string; x: number; y: number; v: number }
+export const bikeSpots = (): BikeSpot[] => { for (const p of PROPS) if (p.kind === 'bike') solid[p.y * W + p.x] = 0; for (const k of parkedAt) solid[k] = 0; parkedAt.clear(); return PROPS.filter((p) => p.kind === 'bike').map((p) => ({ id: p.id, x: p.x, y: p.y, v: p.v ?? 0 })) }
+const parkedAt = new Set<number>()
+/** 停一台腳踏車／騎走：這一格變成不能走／可以走 */
+export function setBlock(x: number, y: number, on: boolean) { const k = y * W + x; solid[k] = on ? 1 : 0; if (on) parkedAt.add(k); else parkedAt.delete(k) }
+/** 從這裡出發，四館門口都還走得到嗎（停腳踏車時用：不能把路堵死） */
+export const doorsReachable = (x: number, y: number) => BUILDINGS.every((b) => (b.door.x === x && b.door.y === y) || findPath(x, y, b.door.x, b.door.y).length > 0)
+
 export const walkable = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && !solid[y * W + x]
 
 export function nearestWalkable(x: number, y: number) {
