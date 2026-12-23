@@ -17,8 +17,8 @@
   > * { pointer-events: auto; }
 }
 .town-here { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: rgba(10, 6, 24, .8); border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--line); font-family: var(--f-dot); font-size: 14px; color: var(--yellow); }
-.town-quick-btn { margin-left: auto; height: 40px; padding: 0 14px; background: var(--yellow); color: #1a1030; border: 3px solid var(--ink); font-family: var(--f-dot); font-size: 16px; box-shadow: 0 3px 0 var(--ink); cursor: pointer; white-space: nowrap;
-  &:hover { filter: brightness(1.08); } &:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.town-quick-btn { margin-left: auto; height: 40px; padding: 0 14px; display: inline-flex; align-items: center; background: var(--yellow); color: #1a1030; border: 3px solid var(--ink); font-family: var(--f-dot); font-size: 16px; box-shadow: 0 3px 0 var(--ink); cursor: pointer; white-space: nowrap;
+  &:hover { filter: brightness(1.08); text-decoration: none; } &:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 }
 .town-help-btn { width: 40px; height: 40px; background: #fdfaf0; color: #283a73; border: 3px solid #283a73; border-radius: 50%; font-family: var(--f-px); font-size: 14px; box-shadow: 0 3px 0 var(--ink); }
 .town-prompt { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; max-width: calc(100% - 24px);
@@ -61,9 +61,9 @@ body:has(.town-help) .pico-fab { visibility: hidden; }
 .help-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 [data-mode='day'] .town { background: #5d9e3e; }
 
-// 首頁還沒按「直接進館」時只有滿版遊戲：頁尾藏起來，整頁不會多出捲軸
+// 首頁只有滿版遊戲：整頁不會多出捲軸
 // main 的「至少一個畫面高」也要取消：地圖本身已經剛好一個螢幕高，再加上選單列就會多出一小段捲動
-body.home-game { .foot { display: none; } .town { border-bottom: 0; } main { min-height: 0; } }
+body.home-game { .town { border-bottom: 0; } main { min-height: 0; } }
 // 滿版地圖沒有捲軸，右邊不用留捲軸的位置（留著會多一條空白）
 html:has(body.home-game) { scrollbar-gutter: auto; }
 

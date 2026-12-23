@@ -1,22 +1,43 @@
-// 首頁地圖下方的區塊
-.home-sec { max-width: var(--max); margin: 0 auto; padding: 36px var(--gutter) 0; }
-.hall-cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
+// 直接進館（/halls）：四館入口大卡、一番賞、特價、主打
+.halls-head { h1 { margin: 0; font-size: clamp(26px, 3vw, 36px); } margin-bottom: 20px; }
+.halls-sec { margin-top: 44px; container: halls / inline-size; }
+.hall-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .hall-card { --c: var(--pink);
-  display: flex; align-items: center; gap: 14px; padding: 14px; text-align: left; color: var(--text); background: var(--panel); border: 3px solid var(--ink);
-  box-shadow: inset 0 0 0 2px var(--c), 4px 4px 0 var(--ink); transition: transform .1s steps(2);
-  &:hover { transform: translate(-2px, -2px); box-shadow: inset 0 0 0 2px var(--c), 6px 6px 0 var(--ink); }
-  .hall-icon { flex: none; width: 72px; height: 72px; image-rendering: pixelated; background: var(--bg-2); border: 3px solid var(--ink); }
+  display: flex; flex-direction: column; height: 100%; color: var(--text); background: var(--panel); border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink); transition: transform .1s steps(2);
+  &:hover { text-decoration: none; transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); .hall-card-go b { background: var(--c); color: var(--panel); } }
+  .hall-icon { flex: none; width: 60px; height: 60px; image-rendering: pixelated; background: var(--bg-2); border: 3px solid var(--ink); }
 }
+.hall-card-pic { position: relative; display: block; aspect-ratio: 2 / 1; overflow: hidden; background: #0b0d12; border-bottom: 6px solid var(--c);
+  img { display: block; width: 100%; height: 100%; object-fit: cover; }
+}
+.hall-card-sale { position: absolute; left: 10px; top: 10px; padding: 3px 10px; font-family: var(--f-dot); font-style: normal; font-size: 15px; line-height: 20px; color: #fff; background: #c8263e; border: 2px solid var(--ink); }
+.hall-card-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; flex: 1; }
 .hall-card-text { display: grid; gap: 2px; min-width: 0; flex: 1;
-  small { font-family: var(--f-px); font-size: 8px; color: var(--c); letter-spacing: .08em; }
-  b { font-family: var(--f-dot); font-weight: 400; font-size: 20px; em { font-style: normal; font-size: 15px; color: var(--muted); } }
-  > span { font-size: 13px; color: var(--muted); }
+  small { font-family: var(--f-px); font-size: 8px; line-height: 14px; color: var(--c); letter-spacing: .08em; }
+  b { font-family: var(--f-dot); font-weight: 400; font-size: 24px; line-height: 30px; em { font-style: normal; font-size: 16px; color: var(--muted); margin-left: 10px; white-space: nowrap; } }
+  > span { font-size: 14px; line-height: 1.5; color: var(--muted); }
 }
-.hall-card-meta { color: var(--text) !important; i { font-style: normal; color: var(--hi); margin-left: 8px; } }
-.hall-card-go { font-family: var(--f-px); color: var(--c); font-size: 12px; }
+.hall-card-go { flex: none; display: grid; gap: 6px; justify-items: center; font-family: var(--f-dot);
+  i { font-style: normal; font-size: 14px; line-height: 18px; color: var(--muted); }
+  b { font-weight: 400; font-size: 16px; line-height: 20px; padding: 7px 12px; color: var(--c); border: 2px solid var(--c); white-space: nowrap; }
+}
 .hall-card.hall-kaiju { --c: #ff8a5b; } .hall-card.hall-mecha { --c: #facc15; } .hall-card.hall-space { --c: #22d3ee; } .hall-card.hall-gacha { --c: #ff8fc8; }
+@media (max-width: 899px) {
+  .hall-cards { gap: 16px; }
+  .hall-card .hall-icon { display: none; }
+}
+// 三欄的寬度只放三件，不會多出一件孤零零在第二排（標題右邊有「看全部」）
+@container halls (min-width: 692px) and (max-width: 927.9px) { .p-grid > :nth-child(n+4) { display: none; } }
+@media (max-width: 767px) {
+  .hall-cards { grid-template-columns: minmax(0, 1fr); }
+  .halls-sec { margin-top: 36px; }
+  .hall-card-row { padding: 12px; gap: 12px; }
+}
 
-.kuji-strip { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.kuji-strip { display: grid; gap: 14px; }
+@container halls (min-width: 560px) { .kuji-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container halls (min-width: 1040px) { .kuji-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .kuji-mini { --c: var(--pink); display: grid; gap: 6px; padding: 14px 16px; color: var(--text); background: var(--panel); border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px var(--c), 4px 4px 0 var(--ink);
   &:hover { text-decoration: none; transform: translateY(-2px); }
   small { color: var(--c); font-family: var(--f-dot); }

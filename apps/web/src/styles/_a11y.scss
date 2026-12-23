@@ -31,7 +31,7 @@
 // 怪獸館白天：主打標籤底色調亮，深色字
 [data-mode='day'] .theme-kaiju .tag-featured { background: #d0a04a; }
 
-// 首頁四館卡片與一番賞小卡的館別色：白天改深色版
+// 直接進館頁的四館卡片與一番賞小卡的館別色：白天改深色版
 [data-mode='day'] {
   .hall-card.hall-kaiju, .kuji-mini.hall-kaiju { --c: #b4501f; }
   .hall-card.hall-mecha, .kuji-mini.hall-mecha { --c: #7a5c00; }
