@@ -62,7 +62,10 @@ body:has(.town-help) .pico-fab { visibility: hidden; }
 [data-mode='day'] .town { background: #5d9e3e; }
 
 // 首頁還沒按「直接進館」時只有滿版遊戲：頁尾藏起來，整頁不會多出捲軸
-body.home-game { .foot { display: none; } .town { border-bottom: 0; } }
+// main 的「至少一個畫面高」也要取消：地圖本身已經剛好一個螢幕高，再加上選單列就會多出一小段捲動
+body.home-game { .foot { display: none; } .town { border-bottom: 0; } main { min-height: 0; } }
+// 滿版地圖沒有捲軸，右邊不用留捲軸的位置（留著會多一條空白）
+html:has(body.home-game) { scrollbar-gutter: auto; }
 
 // 四館門口的「入口」牌：每館照自己的風格（怪獸館舊紙招牌、機甲館警示牌、太空館青色螢幕、扭蛋館糖果膠囊），
 // 下面有一個指向門的小三角，輕輕上下跳（減少動態時不動）
