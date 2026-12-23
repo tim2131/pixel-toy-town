@@ -10,6 +10,25 @@ test.describe('前台瀏覽', () => {
     expect(box!.width).toBeGreaterThan(300)
   })
 
+  test('首頁地圖：走到腳踏車旁按 F 騎車、下車，換頁回來車還在原地', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /開始逛逛/ }).click()
+    const prompt = page.locator('.town-prompt')
+    await page.keyboard.down('ArrowLeft')   // 從起點往左過馬路，公車站旁邊有一台腳踏車
+    await expect(prompt).toContainText('騎車', { timeout: 20_000 })
+    await page.keyboard.up('ArrowLeft')
+    await page.keyboard.press('f')
+    await expect(prompt).toContainText('騎車中')
+    await page.keyboard.press('f')
+    await expect(prompt).not.toContainText('騎車中')
+    // 停好的車留在原地：換到別頁再回來，人和腳踏車都還在剛剛的位置
+    await expect(prompt).toContainText('騎車')
+    await page.locator('a[href="/kuji"]').first().click()
+    await expect(page).toHaveURL(/\/kuji/)
+    await page.goBack()
+    await expect(prompt).toContainText('騎車', { timeout: 10_000 })
+  })
+
   test('主題館：開場動畫播完會自己收掉，頁首與商品出現 @mobile', async ({ page }) => {
     await page.goto('/hall/kaiju')
     // 第一次開時開發伺服器要先編譯，給久一點
