@@ -39,7 +39,7 @@ function laneY(lane: Car['lane'], pos: number) {
   return base + (DETOUR.y - base) * k
 }
 /** 單線道（繞道）範圍：車身碰到這裡就算在繞道裡 */
-const ONE_LANE = { x0: DETOUR.x0 - 13, x1: DETOUR.x3 + 13 }
+export const ONE_LANE = { x0: DETOUR.x0 - 13, x1: DETOUR.x3 + 13 }
 const inOneLane = (c: Car, pos = c.pos) => (c.lane === 'e' || c.lane === 'w') && pos - 4 > ONE_LANE.x0 && pos - 30 < ONE_LANE.x1
 
 /** 車身的範圍（地圖像素）：橫向車道寬 26 高 14，縱向相反 */
@@ -68,8 +68,8 @@ const CROSS: Box = { x0: LANES.s - 10, x1: LANES.n + 10, y0: LANES.w - 10, y1: L
  * 停止線：斑馬線外緣（橫向大道的斑馬線在第 28–29、34–35 欄；縱向大道在第 18–19、24–25 列）。
  * 紅燈、黃燈時車頭停在斑馬線前面，不會壓在斑馬線上，也不會開到紅綠燈旁邊。
  */
-const ZONE_H: Box = { x0: 28 * T - 2, x1: 36 * T + 2, y0: 20 * T - 2, y1: 24 * T + 2 }
-const ZONE_V: Box = { x0: 30 * T - 2, x1: 34 * T + 2, y0: 18 * T - 2, y1: 26 * T + 2 }
+export const ZONE_H: Box = { x0: 28 * T - 2, x1: 36 * T + 2, y0: 20 * T - 2, y1: 24 * T + 2 }
+export const ZONE_V: Box = { x0: 30 * T - 2, x1: 34 * T + 2, y0: 18 * T - 2, y1: 26 * T + 2 }
 /** 這條車道一圈多長（車子開到底會從另一頭再出現） */
 export const laneSpan = (l: Car['lane']) => (horizontal(l) ? W * T : H * T) + 60
 export const horizontal = (l: Car['lane']) => l === 'e' || l === 'w'

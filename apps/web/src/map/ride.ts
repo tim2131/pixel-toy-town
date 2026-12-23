@@ -2,7 +2,7 @@
 // - 汽車：用像素座標自由開，只能待在馬路上（車身任何一角都不能碰到人行道、建築、裂縫、別的車、被拉下車的人）
 // - 停好的車、腳踏車會留在原地：進館再出來、換頁再回來、重新整理都還在（同一個分頁）
 // - 腳踏車：跟走路一樣一格一格走，只是比較快；停車時放在旁邊的空格，不能停在馬路上、也不會把路堵死
-import { boxOf, drawCar, hit, lanesOpen, laneSpan, makeActors, type Actors, type Box, type Car, type Facing } from './actors'
+import { boxOf, carBox, drawCar, hit, lanesOpen, laneSpan, makeActors, type Actors, type Box, type Car, type Facing, ONE_LANE, ZONE_H, ZONE_V } from './actors'
 import { bikeSpots, findPath, groundAt, H, isChasm, setBlock, T, W, walkable, doorsReachable, doorAt, type BikeSpot } from './town'
 import { OUT, r, type Ctx } from './paint'
 import type { Dir } from '../pixel/sprites'
@@ -25,7 +25,6 @@ const CAR_ACC = 0.00055, CAR_BRAKE = 0.0011
 const REACH = 25                    // 離車身這麼近就能開車門（站在人行道邊就碰得到最外側的車道）
 const OPEN = 260, PULL = 420, ENTER = 380
 const SIT = 1000, MAD = 3600, COOL = 1100   // 被拉下車的人：坐著、氣得跳腳到什麼時候、走掉後多久氣消
-const MAX_PARKED = 6                 // 最多留幾輛停著的車（再多就把最早、最遠的那輛收走）
 const PAINT = ['#ff4fa3', '#4ff0e0', '#ffd23f', '#7c3aed', '#f97316', '#e9ecef', '#7cf29c', '#5ab0ff']
 const PEOPLE = [['#3a2416', '#4a7fd8'], ['#111111', '#e8434f'], ['#7a3a1a', '#7cf29c'], ['#d9d4e0', '#ffb347']] as const
 
@@ -148,20 +147,26 @@ function sidewalkFrom(x: number, y: number) {
   }
   return { x, y }
 }
-/** 停車的位置：車身擺正、靠到最近的停車線，而且四條車道都還過得去；附近都不行就回傳 null */
+/**
+ * 停車的位置：車身擺正、一律先靠到最外側的路邊停車線，前後排成一列，中間留給其他車開（不會東一台西一台要左閃右閃）；
+ * 路邊滿了才停內側。斑馬線、路口、裂縫旁的單線道盡量不停。任何位置都要讓四條車道全程過得去；附近都不行就回傳 null（這裡不能下車）
+ */
 function parkSpot(s: RideState, a: Actors, c: Ride): { cx: number; cy: number; f: Facing } | null {
   const onH = c.cy > 20 * T && c.cy < 24 * T, onV = c.cx > 30 * T && c.cx < 34 * T
   // 橫向大道上車身要橫的、縱向大道上要直的；路口裡維持原來的方向
   const f: Facing = onH && onV ? c.f : onH ? (isH(c.f) ? c.f : c.cy < 21.5 * T ? 'left' : 'right') : isH(c.f) ? (c.cx < 31.5 * T ? 'down' : 'up') : c.f
-  const slots = isH(f) ? [328, 343, 361.6, 377] : [488, 503, 521.6, 537], at = isH(f) ? c.cy : c.cx
+  const slots = isH(f) ? [328, 343, 361.6, 377] : [488, 503, 521.6, 537], at = isH(f) ? c.cy : c.cx, near = at < (slots[1] + slots[2]) / 2 ? 0 : 3
   const block = others(s, a, c), rest = s.parked.filter((p) => p !== c).map((p) => rideBox(p.cx, p.cy, p.f))
-  for (const along of [0, 6, -6, 12, -12]) for (const q of [...slots].sort((x, y) => Math.abs(x - at) - Math.abs(y - at))) {
-    const cx = isH(f) ? c.cx + along : q, cy = isH(f) ? q : c.cy + along, b = rideBox(cx, cy, f)
-    if (free(b, block) && lanesOpen([...rest, b])) return { cx, cy, f }
-  }
+  const list: { cx: number; cy: number; b: Box; cost: number }[] = []
+  for (let d = -72; d <= 72; d += 6) slots.forEach((q, i) => {
+    const cx = isH(f) ? c.cx + d : q, cy = isH(f) ? q : c.cy + d, b = rideBox(cx, cy, f)
+    const curb = i === near ? 0 : i === 3 - near ? 90 : 70   // 自己這一側的路邊 → 內側 → 對面路邊
+    list.push({ cx, cy, b, cost: Math.abs(d) + curb + (hit(b, ZONE_H) || hit(b, ZONE_V) ? 200 : 0) + (isH(f) && b.x1 > ONE_LANE.x0 - 40 && b.x0 < ONE_LANE.x1 + 40 ? 150 : 0) })
+  })
+  for (const o of list.sort((p, q) => p.cost - q.cost)) if (free(o.b, block) && lanesOpen([...rest, o.b])) return { cx: o.cx, cy: o.cy, f }
   return null
 }
-/** 下車：車子靠邊停好（之後一直留在那裡），人站到車子旁邊能走的格子；會把路塞死、或四周站不了人就不能下車 */
+/** 下車：車子靠邊停好（停幾台留幾台，之後一直在那裡；parkSpot 保證四條車道都還過得去，不會塞死），人站到車子旁邊能走的格子；會把路塞死、或四周站不了人就不能下車 */
 export function exitCar(s: RideState, a: Actors): { x: number; y: number } | null {
   const c = s.car!, spot = parkSpot(s, a, c)
   if (!spot) return null
@@ -173,10 +178,6 @@ export function exitCar(s: RideState, a: Actors): { x: number; y: number } | nul
     if (!walkable(tx, ty) || block.some((b) => hit(b, t))) continue
     // 停車線離現在的位置有幾像素：畫面上滑過去，不要瞬間跳
     s.parked.push({ ...c, ...spot, v: 0, idle: 0, bump: 0, ox: c.cx - spot.cx, oy: c.cy - spot.cy }); s.car = null; s.mode = 'walk'
-    if (s.parked.length > MAX_PARKED) {
-      const old = [...s.parked.slice(0, -1)].sort((p, q) => Math.hypot(q.cx - spot.cx, q.cy - spot.cy) - Math.hypot(p.cx - spot.cx, p.cy - spot.cy))[0]
-      s.parked = s.parked.filter((p) => p !== old); s.puffs.push({ x: old.cx, y: old.cy, t: 0 })
-    }
     return { x: tx, y: ty }
   }
   return null
@@ -240,6 +241,7 @@ export function giveUp(s: RideState, quit: Car[]) {
 function refill(s: RideState, a: Actors) {
   const l = s.lost[0], span = laneSpan(l.lane), start = l.lane === 'e' || l.lane === 's' ? 0 : span
   if (a.cars.some((o) => o.lane === l.lane && Math.min(Math.abs(o.pos - start), span - Math.abs(o.pos - start)) < 60)) return
+  const b = carBox(l.lane, start); if (s.parked.some((p) => hit(b, rideBox(p.cx, p.cy, p.f)))) return
   a.cars.push({ lane: l.lane, pos: start, speed: l.speed, color: l.color, wait: 0, off: 0 }); s.lost.shift()
 }
 export type RideEvent = 'open' | 'pull' | 'in' | 'bump' | null
@@ -419,7 +421,7 @@ function restore(start: { x: number; y: number }): World | null {
       setBlock(b.x, b.y, false); setBlock(v.x, v.y, true)
       if (doorsReachable(x, y)) { b.x = v.x; b.y = v.y } else { setBlock(v.x, v.y, false); setBlock(b.x, b.y, true) }
     }
-    for (const c of (Array.isArray(d.cars) ? d.cars : []).slice(0, MAX_PARKED)) {
+    for (const c of (Array.isArray(d.cars) ? d.cars : []).slice(0, 99)) {
       if (!num(c?.cx) || !num(c?.cy) || !num(c?.speed) || !/^(left|right|up|down)$/.test(c.f) || !/^[ewsn]$/.test(c.lane) || !/^#[0-9a-f]{6}$/.test(c.color)) continue
       const p: Ride = { cx: c.cx, cy: c.cy, f: c.f, v: 0, color: c.color, lane: c.lane, speed: c.speed, idle: 0, bump: 0 }, b = rideBox(p.cx, p.cy, p.f)
       if (!onRoad(b) || !lanesOpen([...ride.parked.map((q) => rideBox(q.cx, q.cy, q.f)), b])) continue
