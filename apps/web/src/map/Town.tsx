@@ -9,7 +9,7 @@ import { prop } from './paint'
 import { takePendingDir } from '../components/Boot'
 import { DOOR_TAG_LIFT, doorBox, drawDoors, drawSignals, renderLights, renderNight, renderStatic } from './art'
 import { catGrid, picoGrid, playerGrid, spriteCanvas, type Dir } from '../pixel/sprites'
-import { useGo } from '../components/Transition'
+import { GoLink, useGo } from '../components/Transition'
 import { HALL_COLOR, usePico } from '../components/Pico'
 import { modePref, prefs, reducedMotion, useDevice, useMode, type Device } from '../lib/prefs'
 import { sfx } from '../lib/sound'
@@ -25,7 +25,7 @@ const RIDE_TEXT: Record<ActionKind, [string, string]> = {
   'exit-car': ['開車中，只能開在馬路上', '下車'], 'exit-bike': ['騎車中', '下車'],
 }
 
-export function Town({ onQuick }: { onQuick?: () => void } = {}) {
+export function Town() {
   const go = useGo()
   const pico = usePico()
   const device = useDevice()
@@ -384,7 +384,7 @@ export function Town({ onQuick }: { onQuick?: () => void } = {}) {
 
         <div className="town-hud">
           <span className="town-here" aria-live="polite"><Px name="home" size={14} /> {here}</span>
-          {onQuick && <button type="button" className="town-quick-btn" onClick={onQuick}>▶ 直接進館</button>}
+          <GoLink to="/halls" className="town-quick-btn">▶ 直接進館</GoLink>
           <button type="button" className="town-help-btn" onClick={() => setHelp(true)} aria-label="操作說明">?</button>
         </div>
 
