@@ -29,6 +29,21 @@ test.describe('前台瀏覽', () => {
     await expect(prompt).toContainText('騎車', { timeout: 10_000 })
   })
 
+  test('直接進館：獨立一頁，有頁首頁尾、沒有遊戲畫面，點卡片進館 @mobile', async ({ page, errors }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /開始逛逛/ }).click()
+    await page.getByRole('link', { name: /直接進館/ }).click()
+    await expect(page).toHaveURL(/\/halls$/)
+    await expect(page.getByRole('heading', { level: 1, name: '直接進館' })).toBeVisible()
+    await expect(page.locator('.hud')).toBeVisible()
+    await expect(page.locator('.foot')).toHaveCount(1)
+    await expect(page.locator('.town')).toHaveCount(0)
+    await expect(page.locator('.hall-card')).toHaveCount(4)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.locator('.hall-card.hall-gacha').click()
+    await expect(page).toHaveURL(/\/hall\/gacha/)
+  })
+
   test('主題館：開場動畫播完會自己收掉，頁首與商品出現 @mobile', async ({ page }) => {
     await page.goto('/hall/kaiju')
     // 第一次開時開發伺服器要先編譯，給久一點
