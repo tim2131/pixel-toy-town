@@ -27,6 +27,11 @@ const SFX = {
   pop: () => tone(520, 0.08, 'square', 0.06, 0, 400),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, 'square', 0.06, i * 0.1)),
   big: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, 0.16, 'square', 0.07, i * 0.09)),
+  carDoor: () => { tone(260, 0.05, 'square', 0.05); tone(120, 0.09, 'triangle', 0.08, 0.05) },
+  yank: () => tone(420, 0.22, 'square', 0.05, 0, 500),
+  engine: () => { tone(70, 0.18, 'sawtooth', 0.06); tone(90, 0.5, 'sawtooth', 0.06, 0.16, 90) },
+  bump: () => { tone(110, 0.12, 'sawtooth', 0.08, 0, -60); tone(392, 0.16, 'square', 0.04, 0.12) },
+  bell: () => { tone(1760, 0.08, 'triangle', 0.07); tone(1760, 0.14, 'triangle', 0.07, 0.12) },
   stamp: () => { tone(300, 0.05, 'square', 0.08); tone(150, 0.12, 'triangle', 0.08, 0.05) },
 } as const
 export type Sfx = keyof typeof SFX
