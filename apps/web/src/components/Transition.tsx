@@ -1,6 +1,6 @@
 // 換頁轉場：像素方塊溶解蓋滿畫面 → 換頁 → 再溶解打開；可帶一行字（例如「怪獸館・廢墟劇場」）與皮可飛過
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate, type LinkProps } from 'react-router'
 import { reducedMotion } from '../lib/prefs'
 import { sfx } from '../lib/sound'
 import { picoUrl, playerUrl } from '../pixel/sprites'
@@ -73,3 +73,13 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
 }
 /** 帶轉場的換頁 */
 export const useGo = () => useContext(C)
+
+/** 有像素轉場的連結：一般點擊走轉場，Ctrl／⌘／中鍵點擊照瀏覽器原本的行為開新分頁 */
+export function GoLink({ to, by, onClick, ...rest }: Omit<LinkProps, 'to'> & { to: string; by?: Opts }) {
+  const go = useGo()
+  return <Link to={to} {...rest} onClick={(e) => {
+    onClick?.(e)
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault(); go(to, by)
+  }} />
+}

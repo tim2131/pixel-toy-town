@@ -82,6 +82,7 @@ export function Layout() {
                 <button type="button" className="hud-link" aria-expanded={menu} onClick={() => { sfx('select'); setMenu((m) => !m) }}>主題館 ▾</button>
                 <ul className="hud-menu px-box" hidden={!menu}>
                   {HALLS.map((h) => <li key={h}><Link to={`/hall/${h}`} className={`hall-dot dot-${h}`}><b>{HALL_INFO[h].name}</b><small>{HALL_INFO[h].place}</small></Link></li>)}
+                  <li className="hud-menu-all"><Link to="/halls">四館一次看 ▶</Link></li>
                 </ul>
               </div>
               <NavLink to="/kuji" className="hud-link">一番賞</NavLink>
@@ -113,7 +114,7 @@ export function Layout() {
             <div className="foot-inner">
               <div><Logo /><p>走進每一棟樓，都是一個玩具世界。</p></div>
               <nav aria-label="頁尾連結">
-                <b>逛逛</b>{HALLS.map((h) => <Link key={h} to={`/hall/${h}`}>{HALL_INFO[h].name}</Link>)}<Link to="/kuji">一番賞</Link>
+                <b>逛逛</b><Link to="/halls">直接進館</Link>{HALLS.map((h) => <Link key={h} to={`/hall/${h}`}>{HALL_INFO[h].name}</Link>)}<Link to="/kuji">一番賞</Link>
               </nav>
               <nav aria-label="會員">
                 <b>會員</b><Link to="/my/orders">我的訂單</Link><Link to="/my/prizes">賞品櫃</Link><Link to="/my/stamps">集章冊</Link><Link to="/cart">購物車</Link>
