@@ -235,7 +235,9 @@
 .pf-side { position: sticky; top: 72px; display: grid; gap: 16px; min-width: 0; @media (max-width: 1100px) { position: static; } }
 .pf-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px;
   &.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr); &.three { grid-template-columns: minmax(0, 1fr); } } }
+  // 中文版瀏覽器的日期時間欄位最少要 250px 左右，窄的時候讓前兩欄縮小，不要超出卡片
+  &.three:has(input[type='datetime-local']) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(252px, 1fr); }
+  @media (max-width: 640px) { &, &.three, &.three:has(input[type='datetime-local']) { grid-template-columns: minmax(0, 1fr); } } }
 .a-kpis.three { grid-template-columns: repeat(3, minmax(0, 1fr)); @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr); } }
 .mt { margin-top: 12px; }
 .input.narrow { max-width: 180px; }
@@ -256,6 +258,7 @@
     td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--muted); font-size: 12px; } } }
 .pf-img { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; @media (max-width: 760px) { grid-template-columns: minmax(0, 1fr); } }
 .pf-img-up { display: grid; gap: 10px; align-content: start; justify-items: start;
+  .btn { max-width: 100%; @media (max-width: 400px) { height: auto; white-space: normal; text-align: center; text-wrap: balance; } }
   img { width: 100%; max-width: 280px; aspect-ratio: 1; object-fit: cover; border: 2px solid var(--line); border-radius: 8px; } }
 .pf-art { display: grid; gap: 10px; align-content: start; justify-items: start; .field { width: 100%; } }
 .pf-colors { display: flex; gap: 8px;

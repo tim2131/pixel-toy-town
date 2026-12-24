@@ -142,7 +142,7 @@
 body.modal-open { overflow: hidden; }
 
 /* ------------------------------------------------------------ 表單 */
-.field { display: grid; align-content: start; gap: 6px; margin-bottom: 14px; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; min-width: 0; margin-bottom: 14px; }
 .field-label { font-size: 14px; color: var(--muted); em { color: var(--red); font-style: normal; } }
 .field input, .field select, .field textarea, .input {
   width: 100%; min-height: 46px; padding: 10px 12px; background: var(--field-bg); color: var(--text); border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px var(--line); border-radius: 0;
