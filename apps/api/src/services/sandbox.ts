@@ -19,8 +19,9 @@ const DAY = 86400e3
 export const rand = (n: number, salt: number) => { const x = Math.sin(n * 12.9898 + salt * 78.233) * 43758.5453; return x - Math.floor(x) }
 /** 幾天前的某個時間（台灣時間 h 點），且一定在現在之前 */
 const ago = (days: number, h = 14, k = 0) => {
-  const d = new Date(Date.now() - days * DAY); d.setUTCHours(h - 8, Math.floor(rand(days, h + k) * 59), 0, 0)
-  return new Date(Math.min(+d, Date.now() - (k + 1) * 60e3))
+  // 用台灣的日期去算（先加 8 小時），半夜到早上 8 點打開示範站時「今天」才不會變成昨天
+  const d = new Date(Date.now() + 8 * 3600e3 - days * DAY); d.setUTCHours(h, Math.floor(rand(days, h + k) * 59), 0, 0)
+  return new Date(Math.min(+d - 8 * 3600e3, Date.now() - (k + 1) * 60e3))
 }
 const ymd = (d: Date) => { const t = new Date(+d + 8 * 3600e3); return t.toISOString().slice(2, 10).replace(/-/g, '') }
 export const orderNo = (d: Date, seq: number) => `PT${ymd(d)}${String(seq).padStart(4, '0')}`

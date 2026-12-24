@@ -60,7 +60,8 @@
 .a-sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .a-prod { display: flex; align-items: center; gap: 10px; min-width: 220px; span { min-width: 0; } b { display: block; } small { color: var(--muted); font-size: 12px; }
   .p-art { width: 44px; height: 44px; flex: none; border: 2px solid var(--line); border-radius: 6px; background: var(--art-bg); } }
-.a-acts { white-space: nowrap; display: flex; gap: 6px; }
+// 維持表格格子（不能用 flex，不然這一欄的格線會和其他欄錯開）
+.a-acts { white-space: nowrap; .btn { vertical-align: middle; } .btn + .btn { margin-left: 6px; } }
 .a-empty { padding: 28px; text-align: center; color: var(--muted); }
 .a-switch { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; cursor: pointer; font-size: 13px; white-space: nowrap;
   input { appearance: none; width: 34px; height: 20px; border-radius: 99px; background: var(--disabled-bg); position: relative; cursor: pointer; transition: background .15s;
