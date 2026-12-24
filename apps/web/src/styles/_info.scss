@@ -1,7 +1,7 @@
 // 資訊頁（消息、行事曆、指南、FAQ、規則、關於、聯絡、條款）與 404
 .info { max-width: 880px; &.wide { max-width: var(--max); }
   section { margin: 28px 0; } h2 { font-size: 20px; margin: 0 0 10px; }
-  p, li { line-height: 1.85; } a { color: var(--cyan); } }
+  p, li { line-height: 1.85; } a:not(.btn) { color: var(--cyan); } }
 .info-head { margin: 8px 0 20px; small { display: block; color: var(--muted); font-size: 11px; letter-spacing: .12em; margin-bottom: 6px; } h1 { margin: 0; font-size: clamp(26px, 3.4vw, 38px); } }
 .info-lead { color: var(--muted); font-size: 16px; }
 .info-note { font-size: 13px; color: var(--muted); border-left: 4px solid var(--yellow); padding: 8px 12px; background: var(--panel); border-radius: 0 8px 8px 0; }
