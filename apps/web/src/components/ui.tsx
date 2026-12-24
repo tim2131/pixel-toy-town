@@ -76,7 +76,7 @@ export function ProductCard({ p, compact = false }: { p: Card; compact?: boolean
       <Link to={`/p/${p.id}`} className="p-card-link" aria-label={`${p.name}，${p.salePrice ? `特價 ${money(p.salePrice)}，原價 ${money(p.price)}` : money(p.price)}`}>
         <div className="p-card-art"><ProductArt art={p.art} image={p.image} alt="" /><Tags p={p} /></div>
         <div className="p-card-body">
-          <small className="p-card-series"><span className={`type-chip t-${p.type}`}>{typeName(types, p.type)}</span>{HALL_INFO[p.hall].name}・{p.series}</small>
+          <small className="p-card-series"><span className={`type-chip t-${p.type}`}>{typeName(types, p.type)}</span><span className="nw">{HALL_INFO[p.hall].name}・{p.series}</span></small>
           <h3 className="p-card-name">{p.name}</h3>
           {!compact && <p className="p-card-sum">{p.summary}</p>}
           {p.reviews > 0 && <Stars value={p.rating} count={p.reviews} small />}

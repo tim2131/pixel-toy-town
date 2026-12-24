@@ -174,7 +174,9 @@
 
 /* ------------------------------------------------------------ 一番賞總覽 */
 .kl-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; p { margin: 0; max-width: 52ch; } }
-.kl-steps { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; li { display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; } b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 12px; } }
+.kl-steps { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; li { display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; } b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 12px; }
+  // 手機：數字在上、文字在下，四個字不會被拆成兩行
+  @media (max-width: 560px) { width: 100%; li { flex: 1; flex-direction: column; justify-content: center; gap: 2px; padding: 7px 2px; font-size: 13px; white-space: nowrap; } } }
 .kl-sub { font-size: 20px; margin: 8px 0 14px; small { font-size: 14px; color: var(--muted); font-weight: 400; margin-left: 6px; } }
 .kl-done { margin-top: 40px; }
 .kl-rule { margin-top: 28px; color: var(--muted); font-size: 14px; }

@@ -64,7 +64,7 @@ export default function Orders() {
                   <td className="num">{o.qty}</td>
                   <td className="num">{money(o.total)}</td>
                   <td><StatusTag s={o.status} kuji={o.kind === 'kuji' && o.status !== 'pending' && o.status !== 'cancelled'} /></td>
-                  <td><small>{dt(o.createdAt)}</small></td>
+                  <td className="nw"><small>{dt(o.createdAt)}</small></td>
                 </tr>
               ))}
             </tbody>

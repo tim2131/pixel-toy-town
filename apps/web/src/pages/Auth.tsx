@@ -77,7 +77,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
             {mode === 'register' && <Field label="再輸入一次密碼" error={err.confirm} required><input className="input" type="password" autoComplete="new-password" value={f.confirm} onChange={set('confirm')} /></Field>}
             {mode === 'login'
               ? <label className="check"><input type="checkbox" checked={f.remember} onChange={set('remember')} />記住我（30 天）</label>
-              : <label className={`check${err.agree ? ' has-error' : ''}`}><input type="checkbox" checked={f.agree} onChange={set('agree')} />我已閱讀並同意<Link to="/terms" target="_blank">服務條款</Link>與<Link to="/privacy" target="_blank">隱私權政策</Link></label>}
+              : <label className={`check${err.agree ? ' has-error' : ''}`}><input type="checkbox" checked={f.agree} onChange={set('agree')} /><span>我已閱讀並同意<Link to="/terms" target="_blank">服務條款</Link>與<Link to="/privacy" target="_blank">隱私權政策</Link></span></label>}
             {err.agree && <p className="field-error">{err.agree}</p>}
             {msg && <p className="auth-msg" role="alert">{msg}</p>}
             <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!!busy}>{busy === 'form' ? '處理中…' : mode === 'login' ? '登入' : '註冊並登入'}</button>

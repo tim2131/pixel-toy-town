@@ -106,8 +106,8 @@ function Members() {
           <thead><tr><th>會員</th><th>電話</th><th className="num">訂單</th><th className="num">累計消費</th><th className="num">抽賞</th><th>加入</th><th>最近登入</th><th>狀態</th></tr></thead>
           <tbody>{r.data.data.map((m) => (
             <tr key={m.id} className={m.status === 'active' ? '' : 'dim'}>
-              <td><b>{m.name}</b><small className="a-sub">{m.email}</small></td><td>{m.phone || '—'}</td><td className="num">{m.orders}</td><td className="num">{money(m.spend)}</td><td className="num">{m.draws}</td>
-              <td>{ymd(m.createdAt)}</td><td>{m.lastLoginAt ? ago(m.lastLoginAt) : '—'}</td>
+              <td><b>{m.name}</b><small className="a-sub">{m.email}</small></td><td className="nw">{m.phone || '—'}</td><td className="num">{m.orders}</td><td className="num">{money(m.spend)}</td><td className="num">{m.draws}</td>
+              <td className="nw">{ymd(m.createdAt)}</td><td className="nw">{m.lastLoginAt ? ago(m.lastLoginAt) : '—'}</td>
               <td><Btn tone={m.status === 'active' ? 'plain' : 'gold'} size="sm" onClick={() => toggle(m)}>{m.status === 'active' ? '正常・停權' : '已停權・恢復'}</Btn></td>
             </tr>
           ))}</tbody>
@@ -136,8 +136,8 @@ function News() {
           <thead><tr><th>標題</th><th>分類</th><th>主題館</th><th>發布時間</th><th>狀態</th><th /></tr></thead>
           <tbody>{r.data.map((n) => (
             <tr key={n.id} className={n.status === 'draft' ? 'dim' : ''}>
-              <td><b>{n.pinned && '📌 '}{n.title}</b><small className="a-sub">{n.summary}</small></td><td>{NEWS_CATEGORIES[n.category]}</td><td>{n.hall ? HALL_INFO[n.hall as keyof typeof HALL_INFO]?.name : '全站'}</td>
-              <td>{dt(n.publishAt)}</td><td><span className={`os ${n.status === 'draft' ? 'os-cancelled' : n.live ? 'os-delivered' : 'os-pending'}`}>{n.status === 'draft' ? '草稿' : n.live ? '已發布' : '排程中'}</span></td>
+              <td><b>{n.pinned && '📌 '}{n.title}</b><small className="a-sub">{n.summary}</small></td><td className="nw">{NEWS_CATEGORIES[n.category]}</td><td className="nw">{n.hall ? HALL_INFO[n.hall as keyof typeof HALL_INFO]?.name : '全站'}</td>
+              <td className="nw">{dt(n.publishAt)}</td><td><span className={`os ${n.status === 'draft' ? 'os-cancelled' : n.live ? 'os-delivered' : 'os-pending'}`}>{n.status === 'draft' ? '草稿' : n.live ? '已發布' : '排程中'}</span></td>
               <td className="a-acts"><Btn tone="ghost" size="sm" onClick={() => setEdit({ ...n, publishAt: n.publishAt.slice(0, 16) })}>編輯</Btn><Btn tone="plain" size="sm" onClick={() => del(n)}>刪除</Btn></td>
             </tr>
           ))}</tbody>
@@ -198,7 +198,7 @@ function Reviews() {
           <tbody>{r.data.data.map((v) => (
             <tr key={v.id} className={v.status === 'hidden' ? 'dim' : ''}>
               <td><b>{v.product}</b><small className="a-sub">{HALL_INFO[v.hall as keyof typeof HALL_INFO]?.name}</small></td><td>{v.user}<small className="a-sub">{v.email}</small></td>
-              <td><Stars value={v.rating} small /></td><td style={{ maxWidth: 360 }}>{v.body || <span className="muted">（只有星數）</span>}</td><td>{ago(v.createdAt)}</td>
+              <td><Stars value={v.rating} small /></td><td style={{ maxWidth: 360 }}>{v.body || <span className="muted">（只有星數）</span>}</td><td className="nw">{ago(v.createdAt)}</td>
               <td><Btn tone={v.status === 'visible' ? 'plain' : 'gold'} size="sm" onClick={() => void flip(v)}>{v.status === 'visible' ? '隱藏' : '恢復'}</Btn></td>
             </tr>
           ))}</tbody>
@@ -226,7 +226,7 @@ function Messages() {
             <tr key={m.id} className={m.status === 'done' ? 'dim' : ''}>
               <td><b>{m.name}</b>{m.member && <span className="a-kind">會員</span>}<small className="a-sub">{m.email}</small></td>
               <td>{MESSAGE_TOPICS[m.topic]}{m.orderNo && <small className="a-sub mono">{m.orderNo}</small>}</td>
-              <td style={{ maxWidth: 380 }}>{m.body.length > 60 ? `${m.body.slice(0, 60)}…` : m.body}</td><td>{ago(m.createdAt)}</td>
+              <td style={{ maxWidth: 380 }}>{m.body.length > 60 ? `${m.body.slice(0, 60)}…` : m.body}</td><td className="nw">{ago(m.createdAt)}</td>
               <td><Btn tone={m.status === 'new' ? 'primary' : 'ghost'} size="sm" onClick={() => setOpen(m)}>{m.status === 'new' ? '回覆' : '查看'}</Btn></td>
             </tr>
           ))}</tbody>
