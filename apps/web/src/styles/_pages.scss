@@ -44,7 +44,7 @@
 .theme-mecha .opt { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
 .pd-buy { display: grid; gap: 12px; }
 .pd-qty { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; > span:first-child { font-weight: 700; } }
-.pd-actions { display: flex; gap: 10px; .btn-block { flex: 1; } }
+.pd-actions { display: flex; gap: 10px; .btn-block { flex: 1; min-width: 0; } .pd-fav { flex: none; } }
 .pd-fav { width: 58px; padding: 0; font-size: 24px; &.on { color: var(--red); } }
 .pd-perks { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; li + li { margin-top: 2px; } }
 .pd-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 48px); margin-top: 48px; }
@@ -78,10 +78,14 @@
 }
 .rv-form-act { display: flex; flex-wrap: wrap; gap: 8px; }
 .pd-related { margin-top: 56px; }
+// 手機：預購商品的按鈕字比較長，縮一點，真的放不下才換行，不撐寬頁面
+@mixin pd-long { padding-inline: 10px; font-size: 17px; line-height: 1.35; white-space: normal; }
+@media (max-width: 430px) { .pd-actions .btn-long { @include pd-long; } }
+@media (max-width: 360px) { .pd-actions .btn-block { @include pd-long; } }
 .pd-sticky { display: none; }
 
 @media (max-width: 860px) {
-  .pd-top, .pd-body { grid-template-columns: 1fr; }
+  .pd-top, .pd-body { grid-template-columns: minmax(0, 1fr); }
   .pd-stage { position: relative; top: 0; }
   .rv-wrap { grid-template-columns: 1fr; }
   .pd-sticky { position: fixed; z-index: 80; left: 0; right: 0; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px;

@@ -131,7 +131,7 @@ function ProductView({ p, related, reload }: { p: ProductDetail; related: Card[]
             <div className="pd-actions">
               {out || optOut
                 ? <Btn tone={alert ? 'ghost' : 'gold'} size="lg" block onClick={toggleAlert}>{alert ? '✓ 已登記到貨通知（點一下取消）' : '已售完・補貨時通知我'}</Btn>
-                : <button ref={btn} type="button" className="btn btn-primary btn-lg btn-block" disabled={busy} onClick={doAdd}>{preorder ? '預購・加入購物車' : '加入購物車'}・{money(unit * qty)}</button>}
+                : <button ref={btn} type="button" className={`btn btn-primary btn-lg btn-block${preorder ? ' btn-long' : ''}`} disabled={busy} onClick={doAdd}>{preorder ? '預購・加入購物車' : '加入購物車'}・{money(unit * qty)}</button>}
               <button type="button" className={`btn btn-ghost btn-lg pd-fav${fav ? ' on' : ''}`} aria-pressed={fav} onClick={toggleFav} aria-label={fav ? '取消收藏' : '加入收藏'}>{fav ? '♥' : '♡'}</button>
             </div>
             <ul className="pd-perks">
