@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource/dotgothic16/400.css'
 import '@fontsource/press-start-2p/400.css'
 import './fonts/fusion-pixel.css'
+import './styles/palette.css'
 import './styles/main.scss'
 import App from './App'
 
