@@ -90,7 +90,7 @@ p { margin: 0 0 1em; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
-[data-mode='day'] .px-title { text-shadow: 3px 3px 0 #ffd84d; }
+[data-mode='day'] .px-title { text-shadow: 3px 3px 0 var(--c-amber-349); }
 
 // 各頁大標題、區塊標題：8-bit 像素字（字型只有一種粗細，用 400 才不會被硬加粗）
 h1, h2 { font-family: var(--f-head); font-weight: 400; letter-spacing: .02em; }

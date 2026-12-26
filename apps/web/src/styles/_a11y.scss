@@ -16,20 +16,20 @@
 [data-mode='day'] .theme-gacha { --accent: #b8246f; --pink: #b8246f; --on-accent: #fff; --on-red: #fff; }
 
 .chip.on { color: var(--on-accent); small { color: inherit; } }
-.theme-space .chip.on { color: #fff; } // 粉紫漸層底維持白字（漸層較深）
+.theme-space .chip.on { color: var(--c-white); } // 粉紫漸層底維持白字（漸層較深）
 .chip.on.sale { color: var(--on-red); }
 .tag-sale, .price-tag { color: var(--on-red); }
 .news-cat.c-event { color: var(--on-accent); }
 .a-side nav a.active { color: var(--on-accent); }
 
 // 一番賞進度條：文字放在深色小標籤上，不管進度條填到哪裡都讀得清楚
-.kc-meter b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: auto; display: block; padding: 1px 8px; border-radius: 4px; background: rgba(10, 6, 24, .78); color: #fff; text-shadow: none; white-space: nowrap; }
+.kc-meter b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: auto; display: block; padding: 1px 8px; border-radius: 4px; background: var(--c-indigo-941-a78); color: var(--c-white); text-shadow: none; white-space: nowrap; }
 
 // 白天：開抽中標籤與統計改白字深綠底
-[data-mode='day'] .kc-status { color: #fff; }
-[data-mode='day'] .a-kstat.s-open { color: #fff; }
+[data-mode='day'] .kc-status { color: var(--c-white); }
+[data-mode='day'] .a-kstat.s-open { color: var(--c-white); }
 // 怪獸館白天：主打標籤底色調亮，深色字
-[data-mode='day'] .theme-kaiju .tag-featured { background: #d0a04a; }
+[data-mode='day'] .theme-kaiju .tag-featured { background: var(--c-amber-447); }
 
 // 直接進館頁的四館卡片與一番賞小卡的館別色：白天改深色版
 [data-mode='day'] {
@@ -48,18 +48,18 @@ p a, .muted a, .info-lead a, .auth-alt a, .note a { text-decoration: underline; 
 .theme-kaiju { --stock-out: #a8987c; }
 [data-mode='day'] .theme-kaiju { --stock-out: #6b5c45; }
 // 新品標籤、消息分類：白天的深藍、深綠底配白字
-[data-mode='day'] .tag-new, [data-mode='day'] .news-cat.c-release, [data-mode='day'] .news-cat.c-restock { color: #fff; }
+[data-mode='day'] .tag-new, [data-mode='day'] .news-cat.c-release, [data-mode='day'] .news-cat.c-restock { color: var(--c-white); }
 // 扭蛋館白天的「有現貨」綠字、夜間的粉色按鈕
 [data-mode='day'] .theme-gacha { --green: #1f7a45; }
 .theme-gacha .btn-primary { color: var(--on-accent); }
 // 一番賞卡片「快抽完」提示：白天用深橘
-[data-mode='day'] .kc-hot { color: #9a4a00; }
+[data-mode='day'] .kc-hot { color: var(--c-orange-698); }
 // 白天的次要文字再深一點（未讀通知的淡粉底上也夠清楚）
 :root[data-mode='day'] { --muted: #5d5172; }
 // 後台最新訂單：訂單編號連結加底線
 .a-recent a { text-decoration: underline; text-underline-offset: 3px; }
 // 扭蛋館：夜間「快抽完」改淺橘；白天特價紅與新品藍壓深
-.theme-gacha .kuji-card .kc-hot { color: #ffb37a; }
-[data-mode='day'] .theme-gacha .kuji-card .kc-hot { color: #b03a0a; }
+.theme-gacha .kuji-card .kc-hot { color: var(--c-orange-261); }
+[data-mode='day'] .theme-gacha .kuji-card .kc-hot { color: var(--c-orange-635); }
 [data-mode='day'] .theme-gacha { --red: #c42a52; --cyan: #13699a; }
 [data-mode='day'] .theme-gacha { --hi: #b8246f; }

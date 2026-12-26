@@ -1,29 +1,29 @@
 // 首頁地圖
-.town { background: #0c0718; border-bottom: 3px solid var(--ink); }
+.town { background: var(--c-indigo-939); border-bottom: 3px solid var(--ink); }
 .town-frame { position: relative; overflow: hidden; overflow: clip; // clip：鍵盤或觸控把焦點移到畫面外的按鈕時，地圖也不會被瀏覽器捲歪
   max-width: 1440px; margin: 0 auto; min-height: 320px; touch-action: manipulation; }
 .town-canvas { display: block; image-rendering: pixelated; cursor: pointer; outline: none; &:focus-visible { box-shadow: inset 0 0 0 3px var(--yellow); } }
 .town-overlay { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; visibility: hidden; &.on { visibility: visible; } }
 .town-bldg { position: absolute; pointer-events: auto; background: transparent; border: 0; padding: 0; cursor: pointer;
-  &:hover, &:focus-visible { outline: 3px dashed rgba(255, 214, 0, .8); outline-offset: -3px; }
+  &:hover, &:focus-visible { outline: 3px dashed var(--c-yellow-500-a80); outline-offset: -3px; }
   &:hover .town-sign, &:focus-visible .town-sign { transform: translate(-50%, -4px); background: var(--yellow); color: var(--ink); }
 }
 .town-sign { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); display: grid; justify-items: center; padding: 4px 10px 3px; white-space: nowrap;
-  background: rgba(10, 6, 24, .86); color: #fff; border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--c, var(--pink)), 3px 3px 0 var(--ink); transition: transform .1s steps(2);
+  background: var(--c-indigo-941-a86); color: var(--c-white); border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--c, var(--pink)), 3px 3px 0 var(--ink); transition: transform .1s steps(2);
   b { font-family: var(--f-dot); font-weight: 400; font-size: 15px; line-height: 1.2; } small { font-family: var(--f-px); font-size: 7px; letter-spacing: .08em; color: var(--c, var(--pink)); }
 }
 .bldg-kaiju { --c: #ff6b4a; } .bldg-mecha { --c: #facc15; } .bldg-space { --c: #22d3ee; } .bldg-gacha { --c: #ff8fc8; }
 .town-hud { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none;
   > * { pointer-events: auto; }
 }
-.town-here { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: rgba(10, 6, 24, .8); border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--line); font-family: var(--f-dot); font-size: 14px; color: var(--yellow); }
-.town-quick-btn { margin-left: auto; height: 40px; padding: 0 14px; display: inline-flex; align-items: center; background: var(--yellow); color: #1a1030; border: 3px solid var(--ink); font-family: var(--f-dot); font-size: 16px; box-shadow: 0 3px 0 var(--ink); cursor: pointer; white-space: nowrap;
+.town-here { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--c-indigo-941-a80); border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--line); font-family: var(--f-dot); font-size: 14px; color: var(--yellow); }
+.town-quick-btn { margin-left: auto; height: 40px; padding: 0 14px; display: inline-flex; align-items: center; background: var(--yellow); color: var(--c-purple-875); border: 3px solid var(--ink); font-family: var(--f-dot); font-size: 16px; box-shadow: 0 3px 0 var(--ink); cursor: pointer; white-space: nowrap;
   &:hover { filter: brightness(1.08); text-decoration: none; } &:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 }
-.town-help-btn { width: 40px; height: 40px; background: #fdfaf0; color: #283a73; border: 3px solid #283a73; border-radius: 50%; font-family: var(--f-px); font-size: 14px; box-shadow: 0 3px 0 var(--ink); }
+.town-help-btn { width: 40px; height: 40px; background: var(--c-amber-033); color: var(--c-blue-696); border: 3px solid var(--c-blue-696); border-radius: 50%; font-family: var(--f-px); font-size: 14px; box-shadow: 0 3px 0 var(--ink); }
 .town-prompt { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; max-width: calc(100% - 24px);
-  background: rgba(10, 6, 24, .9); border: 3px solid var(--ink); box-shadow: 0 0 0 2px var(--yellow), 4px 4px 0 var(--ink); font-family: var(--f-dot); animation: prompt-in .2s steps(3);
-  span { color: #fdfaf0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  background: var(--c-indigo-941-a90); border: 3px solid var(--ink); box-shadow: 0 0 0 2px var(--yellow), 4px 4px 0 var(--ink); font-family: var(--f-dot); animation: prompt-in .2s steps(3);
+  span { color: var(--c-amber-033); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @keyframes prompt-in { from { opacity: 0; margin-bottom: -12px; } }
 // 手機：右下角是皮可按鈕，提示從左邊開始、右邊留給皮可，不會疊在一起
@@ -38,28 +38,28 @@
 .town-frame.driving { .town-canvas { touch-action: none; } .town-overlay { pointer-events: none; * { pointer-events: none; } } }
 .town-talk { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(620px, calc(100% - 24px)); cursor: pointer; }
 .dpad { position: absolute; left: 16px; bottom: 16px; width: 150px; height: 150px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); opacity: .85;
-  button { background: rgba(253, 250, 240, .9); color: #283a73; border: 3px solid #283a73; font-size: 18px; touch-action: none; user-select: none; -webkit-user-select: none; &:active { background: #ffe066; } }
+  button { background: var(--c-amber-033-a90); color: var(--c-blue-696); border: 3px solid var(--c-blue-696); font-size: 18px; touch-action: none; user-select: none; -webkit-user-select: none; &:active { background: var(--c-amber-300); } }
   .dpad-up { grid-area: 1 / 2; border-radius: 8px 8px 0 0; } .dpad-left { grid-area: 2 / 1; border-radius: 8px 0 0 8px; } .dpad-right { grid-area: 2 / 3; border-radius: 0 8px 8px 0; } .dpad-down { grid-area: 3 / 2; border-radius: 0 0 8px 8px; }
 }
-.town-help { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgba(8, 4, 20, .6); }
+.town-help { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: var(--c-indigo-953-a60); }
 .help-box { width: min(640px, 100%); max-height: 100%; overflow: auto;
-  h2 { font-weight: 400; font-size: 22px; margin-bottom: 12px; small { font-size: 14px; color: #6b6b85; margin-left: 6px; } }
-  h3 { font-size: 16px; font-weight: 400; color: #283a73; margin: 0 0 6px; }
+  h2 { font-weight: 400; font-size: 22px; margin-bottom: 12px; small { font-size: 14px; color: var(--c-indigo-529); margin-left: 6px; } }
+  h3 { font-size: 16px; font-weight: 400; color: var(--c-blue-696); margin: 0 0 6px; }
   ul { margin: 0; padding-left: 1.1em; font-size: 15px; line-height: 1.9; }
-  kbd { display: inline-block; min-width: 26px; padding: 0 5px; margin: 0 2px; text-align: center; background: #283a73; color: #fff; border-radius: 3px; font-family: var(--f-px); font-size: 10px; line-height: 22px; box-shadow: 0 2px 0 #0f1b40; }
+  kbd { display: inline-block; min-width: 26px; padding: 0 5px; margin: 0 2px; text-align: center; background: var(--c-blue-696); color: var(--c-white); border-radius: 3px; font-family: var(--f-px); font-size: 10px; line-height: 22px; box-shadow: 0 2px 0 var(--c-blue-845); }
 }
 .help-cols { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; @media (max-width: 560px) { grid-template-columns: 1fr; } }
 .help-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px;
   li { display: flex; gap: 12px; align-items: center; font-size: 16px; }
-  b { flex: none; width: 34px; height: 34px; display: grid; place-items: center; background: #283a73; color: #fff; border-radius: 50%; font-family: var(--f-px); font-size: 12px; }
+  b { flex: none; width: 34px; height: 34px; display: grid; place-items: center; background: var(--c-blue-696); color: var(--c-white); border-radius: 50%; font-family: var(--f-px); font-size: 12px; }
 }
 // 螢幕矮的手機：說明縮小一點，按鈕不用捲動就看得到
 @media (max-height: 640px) and (max-width: 767px) { .town-help { padding: 8px; } .help-box { h2 { font-size: 18px; margin-bottom: 6px; } } .help-steps { gap: 6px; li { font-size: 14px; gap: 8px; } b { width: 26px; height: 26px; font-size: 10px; } } .help-box .help-tip { display: none; } .help-actions { flex-wrap: nowrap; .btn { padding-inline: 10px; font-size: 14px; } } }
 // 看操作說明的時候先收起皮可按鈕，不要蓋住「開始逛逛」
 body:has(.town-help) .pico-fab { visibility: hidden; }
-.help-tip { margin: 14px 0 0; font-size: 14px; color: #555570; }
+.help-tip { margin: 14px 0 0; font-size: 14px; color: var(--c-indigo-614); }
 .help-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-[data-mode='day'] .town { background: #5d9e3e; }
+[data-mode='day'] .town { background: var(--c-green-569); }
 
 // 首頁只有滿版遊戲：整頁不會多出捲軸
 // main 的「至少一個畫面高」也要取消：地圖本身已經剛好一個螢幕高，再加上選單列就會多出一小段捲動
@@ -77,8 +77,8 @@ html:has(body.home-game) { scrollbar-gutter: auto; }
   &::before { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -4px; margin-top: -1px; border: 4px solid transparent; border-top-color: var(--tb); border-bottom: 0; z-index: 1; }
   @media (max-width: 767px) { font-size: 12px; line-height: 16px; padding: 0 6px; }
   &.bldg-kaiju { --tb: #efe3c6; --tf: #3a2a1c; --tl: #3a2a1c; }
-  &.bldg-mecha { --tb: #facc15; --tf: #111318; --tl: #111318; border-left-width: 5px; border-right-width: 5px; border-style: solid; border-image: repeating-linear-gradient(-45deg, #111318 0 4px, #facc15 4px 8px) 5; box-shadow: 2px 2px 0 #111318; }
-  &.bldg-space { --tb: #0b0a20; --tf: #4ff0e0; --tl: #4ff0e0; border-radius: 6px; box-shadow: 0 0 0 2px #0b0a20, 0 0 10px rgba(79, 240, 224, .55); text-shadow: 0 0 6px rgba(79, 240, 224, .7); }
+  &.bldg-mecha { --tb: #facc15; --tf: #111318; --tl: #111318; border-left-width: 5px; border-right-width: 5px; border-style: solid; border-image: repeating-linear-gradient(-45deg, var(--c-gray-920) 0 4px, var(--c-amber-469) 4px 8px) 5; box-shadow: 2px 2px 0 var(--c-gray-920); }
+  &.bldg-space { --tb: #0b0a20; --tf: #4ff0e0; --tl: #4ff0e0; border-radius: 6px; box-shadow: 0 0 0 2px var(--c-indigo-918), 0 0 10px var(--c-teal-375-a55); text-shadow: 0 0 6px var(--c-teal-375-a70); }
   &.bldg-gacha { --tb: #ff5fa8; --tf: #fff; --tl: #b02a6e; border-radius: 999px; padding-inline: 14px; }
 }
 @keyframes door-bob { 50% { transform: translate(-50%, calc(-100% - 3px)); } }
