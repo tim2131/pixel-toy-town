@@ -33,7 +33,7 @@ function Bars({ days }: { days: Dash['daily'] }) {
               <title>{`${md(d.date)}：購物 ${money(d.shop)}、一番賞 ${money(d.kuji)}`}</title>
               <rect x={x} y={H - hs} width={w} height={hs} className="b-shop" />
               <rect x={x} y={H - hs - hk} width={w} height={hk} className="b-kuji" />
-              {(i % 2 === 1 || days.length < 8) && <text x={x + w / 2} y={H + 16} textAnchor="middle">{md(d.date)}</text>}
+              {(i % 2 === 1 || days.length < 8) && <text x={x + w / 2} y={H + 21} textAnchor="middle">{md(d.date)}</text>}
             </g>
           )
         })}
