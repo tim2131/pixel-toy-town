@@ -285,3 +285,5 @@
 .a-table .price { display: inline-grid; justify-items: end; gap: 2px; }
 .a-table .price-tag { flex-basis: auto; animation: none; }
 .a-table .on-sale .price-now { font-size: 18px; text-shadow: none; animation: none; }
+/* 同一張卡片裡的第二個標題：跟上面的內容拉開 */
+.a-card h2.mt { margin-top: 18px; }

@@ -1,7 +1,7 @@
 // 資訊頁（消息、行事曆、指南、FAQ、規則、關於、聯絡、條款）與 404
 .info { max-width: 880px; &.wide { max-width: var(--max); }
   section { margin: 28px 0; } h2 { font-size: 20px; margin: 0 0 10px; }
-  p, li { line-height: 1.85; } a:not(.btn) { color: var(--cyan); } }
+  p, li { line-height: 1.85; } a:where(:not(.btn)) { color: var(--cyan); } }
 .info-head { margin: 8px 0 20px; small { display: block; color: var(--muted); font-size: 11px; letter-spacing: .12em; margin-bottom: 6px; } h1 { margin: 0; font-size: clamp(26px, 3.4vw, 38px); } }
 .info-lead { color: var(--muted); font-size: 16px; }
 .info-note { font-size: 13px; color: var(--muted); border-left: 4px solid var(--yellow); padding: 8px 12px; background: var(--panel); border-radius: 0 8px 8px 0; }
@@ -25,6 +25,7 @@
 .news-more { margin-top: 32px; border-top: 2px dashed var(--line); padding-top: 16px; ul { list-style: none; padding: 0; } li a { display: flex; gap: 10px; padding: 6px 0; time { color: var(--muted); font-size: 13px; } } }
 // 發售行事曆
 .rel-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 20px; span { font-weight: 800; font-variant-numeric: tabular-nums; } }
+@media (max-width: 380px) { .rel-nav { flex-wrap: wrap; span { order: -1; flex: 1 0 100%; text-align: center; } } }
 .rel-month { h2 { display: flex; align-items: baseline; gap: 8px; font-size: 26px; small { color: var(--muted); font-size: 14px; } } }
 .rel-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px;
   li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: start; &.out { opacity: .75; } }
@@ -67,3 +68,6 @@
   td small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
   a { text-decoration: underline; text-underline-offset: 3px; }
 }
+/* 運費表：第一欄的配送方式不拆成兩行 */
+.info-table td:first-child { white-space: nowrap; }
+@media (max-width: 380px) { .info-table { th, td { padding: 10px 8px; } } }
