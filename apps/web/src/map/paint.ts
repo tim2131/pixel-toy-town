@@ -30,14 +30,15 @@ export function text3(g: Ctx, s: string, x: number, y: number, c: string) {
 
 /* ------------------------------------------------------------ 色票 */
 export const PAL = {
+  // 夜：底色本身就要看得清楚（路面、人行道、各街區分得開），再由 art.ts 的 NIGHT_TINT 蓋一層月光藍紫
   night: {
-    road: '#1f1b38', roadDot: '#26213f', lane: '#5a528c', laneDim: '#3d3770', arrow: '#3f3874', cross: '#4b447e',
-    walk: '#2d2752', walkLine: '#241f45', walkHi: '#352e5e', curb: '#4a417e', curbSide: '#15122a',
-    crack: '#120f24', puddle: '#2a3466', puddleHi: '#4ff0e0',
-    k: { lot: '#3a2f26', lot2: '#43362b', dirt: '#2c231c', rub: '#5b4a3b', rub2: '#7a6550' },
-    m: { lot: '#252a36', lot2: '#2c3240', line: '#c9a227', oil: '#191c25' },
-    s: { lot: '#1a1d3a', lot2: '#20244a', mark: '#3c4a8a' },
-    g: { lot: '#3a2546', lot2: '#432a52', dot: '#57386a' },
+    road: '#4c4a74', roadDot: '#56547f', lane: '#d9d3f0', laneDim: '#9d97c8', arrow: '#7f7ab0', cross: '#c9c4ea',
+    walk: '#8683b0', walkLine: '#726f9d', walkHi: '#9a97c2', curb: '#b9b5dc', curbSide: '#3a3860',
+    crack: '#34325a', puddle: '#5f7cc0', puddleHi: '#8ff6ee',
+    k: { lot: '#8a745c', lot2: '#957e65', dirt: '#745f49', rub: '#a58d70', rub2: '#c0a886' },
+    m: { lot: '#737d94', lot2: '#8089a0', line: '#f0c53a', oil: '#576078' },
+    s: { lot: '#5c68a4', lot2: '#6874b0', mark: '#a9b8ee' },
+    g: { lot: '#93659f', lot2: '#a071ab', dot: '#d3a5de' },
   },
   day: {
     road: '#5c5870', roadDot: '#666279', lane: '#f2eee4', laneDim: '#c8c3b6', arrow: '#8d899c', cross: '#ece8dc',
@@ -114,19 +115,19 @@ export function ground(g: Ctx, mode: Mode) {
   const puddle = (x: number, y: number, w: number) => { g.fillStyle = P.puddle; g.beginPath(); g.ellipse(x, y, w, w * 0.4, 0, 0, Math.PI * 2); g.fill(); hline(g, x - w * 0.5, y - 1, w * 0.4, P.puddleHi); hline(g, x + w * 0.1, y + 1, w * 0.3, P.puddleHi) }
   puddle(42 * T, 21 * T + 4, 10); puddle(32 * T, 30 * T, 8); puddle(20 * T, 22 * T + 8, 7); puddle(57 * T, 23 * T, 9)
   // 怪獸區那段大道還留著路面電車的軌道（被裂縫截斷、末端翹起）
-  const rail = mode === 'night' ? '#4a4466' : '#8d899c', railHi = mode === 'night' ? '#7a7498' : '#d8d4e0'
+  const rail = mode === 'night' ? '#8580a8' : '#8d899c', railHi = mode === 'night' ? '#c4bfe0' : '#d8d4e0'
   for (const ry of [20 * T + 22, 20 * T + 29]) for (const [a, b] of [[0, 9 * T + 4], [17 * T + 6, 28 * T]]) { hline(g, a, ry, b - a, OUT); hline(g, a, ry - 1, b - a, rail); for (let xx = a + 3; xx < b; xx += 9) hline(g, xx, ry - 1, 2, railHi) }
-  for (let xx = 2; xx < 28 * T; xx += 7) if (xx < 9 * T || xx > 17 * T + 6) r(g, xx, 20 * T + 20, 2, 11, mode === 'night' ? '#26213f' : '#6a667a')
+  for (let xx = 2; xx < 28 * T; xx += 7) if (xx < 9 * T || xx > 17 * T + 6) r(g, xx, 20 * T + 20, 2, 11, mode === 'night' ? '#5b577f' : '#6a667a')
   g.strokeStyle = rail; g.lineWidth = 2
   for (const [x0, y0, x1, y1] of [[9 * T + 4, 20 * T + 21, 9 * T + 12, 20 * T + 12], [9 * T + 4, 20 * T + 28, 9 * T + 10, 20 * T + 22], [17 * T + 6, 20 * T + 21, 16 * T + 14, 20 * T + 10]]) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke() }
   g.lineWidth = 1
   // 機甲區：黃色走道線與油槽區框線
-  const yl = mode === 'night' ? '#8a7220' : P.m.line
+  const yl = mode === 'night' ? '#d8b136' : P.m.line
   for (let yy = 0; yy < 15 * T; yy += 10) r(g, 42 * T + 7, yy, 2, 6, yl)
   for (const [bx, by, bw, bh] of [[36 * T + 6, 8 * T + 6, 4 * T + 4, 8 * T + 4]]) { hline(g, bx, by, bw, yl); hline(g, bx, by + bh, bw, yl); vline(g, bx, by, bh, yl); vline(g, bx + bw, by, bh, yl) }
   for (let i = 0; i < 12; i++) { r(g, 57 * T + 4 + i * 4, 14 * T + 4, 2, 6, i % 2 ? OUT : yl) }
   // 太空區：發射台前的導引線
-  const cy = mode === 'night' ? '#2f8a90' : '#e4f4ff'
+  const cy = mode === 'night' ? '#6fd6d6' : '#e4f4ff'
   for (let xx = 6 * T; xx < 22 * T; xx += 12) r(g, xx, 38 * T - 3, 6, 2, cy)
   // 怪獸區：炸開的地面焦痕
   for (const [sx, sy, rr] of [[18 * T, 2 * T, 16], [4 * T, 9 * T + 8, 14], [24 * T, 10 * T, 12], [11 * T, 16 * T + 4, 10]] as const) { g.fillStyle = mode === 'night' ? 'rgba(10,6,4,.45)' : 'rgba(40,24,12,.35)'; g.beginPath(); g.ellipse(sx, sy, rr, rr * 0.6, 0, 0, Math.PI * 2); g.fill() }

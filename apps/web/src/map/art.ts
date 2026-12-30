@@ -621,35 +621,55 @@ export function renderLights(ctx: Ctx, t: number, night = true) {
   if (night) for (const p of PROPS) if (p.kind === 'lamp') { if (p.id === 'lampne1' && Math.floor(t / 130) % 17 === 0) continue; r(ctx, p.x * T + 4, p.y * T - 21, 8, 3, '#fff3c4') }
 }
 
-/** 夜間：整張地圖蓋藍紫色暗幕，再用光池把每個光源周圍照亮 */
-let GLOW: [number, number, number, number, string][] | null = null
+/** 夜色：越接近白色越亮。這個值讓路面、人行道、建築輪廓都看得清楚，同時保留月光的藍紫色調 */
+const NIGHT_TINT = '#8f92d8'
+type Glow = [x: number, y: number, rx: number, ry: number, rgb: string]
+/** 橢圓形光池：中心最亮，往外淡到全透明 */
+function pool(g: Ctx, x: number, y: number, rx: number, ry: number, rgb: string, a: number) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, rx)
+  gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`)
+  g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y); g.fillStyle = gr
+  g.beginPath(); g.arc(x, y, rx, 0, Math.PI * 2); g.fill(); g.restore()
+}
+/** 路燈：照到的地方回到原本的顏色（偏暖黃） */
+const lampGlows = (): Glow[] => PROPS.filter((p) => p.kind === 'lamp').map((p) => [p.x * T + 8, p.y * T + 6, 50, 32, '255,226,160'])
+/** 招牌、門口、販賣機等有顏色的光 */
+function signGlows(): Glow[] {
+  const at = (id: string, dx: number, dy: number, rx: number, ry: number, rgb: string): Glow => { const p = byId(id); return [p.x * T + dx, p.y * T + dy, rx, ry, rgb] }
+  const door = { kaiju: '255,140,70', mecha: '250,204,21', space: '79,240,224', gacha: '255,143,200' }
+  return [
+    at('vending', 16, 6, 34, 26, '79,240,224'), at('sign', 24, 6, 40, 22, '255,79,163'),
+    at('arcade', 40, 20, 60, 40, '168,85,247'), at('busstop', 30, 8, 40, 18, '79,240,224'),
+    at('flood1', 8, -10, 54, 40, '255,246,208'), at('flood2', 8, -10, 54, 40, '255,246,208'),
+    at('icecart', 14, 4, 34, 20, '255,214,107'), at('carousel', 32, 24, 50, 34, '255,143,200'), at('mast', 8, -40, 14, 14, '255,71,102'),
+    ...BUILDINGS.map((b): Glow => [b.door.x * T + 8, b.door.y * T, 40, 20, door[b.id]]),
+    ...PROPS.filter((p) => p.kind === 'block').map((p): Glow => [p.x * T + 49, p.y * T - 4, 22, 26, ['255,79,163', '79,240,224', '255,210,63', '192,132,252'][p.v ?? 0]!]),
+  ]
+}
+/** 不會動的燈光先畫好兩張圖存起來，每格只要貼上去：shade 用相乘（夜色＋路燈照亮的範圍）、halo 用相加（招牌的光暈） */
+let NIGHT: { shade: HTMLCanvasElement; halo: HTMLCanvasElement } | null = null
+function nightLayers(w: number, h: number) {
+  const layer = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!] as const }
+  const [shade, s] = layer(), [halo, l] = layer()
+  s.fillStyle = NIGHT_TINT; s.fillRect(0, 0, w, h)
+  for (const [x, y, rx, ry, c] of lampGlows()) { pool(s, x, y, rx, ry, c, 0.95); pool(l, x, y, rx * 0.8, ry * 0.8, '255,190,90', 0.12) }
+  for (const [x, y, rx, ry, c] of signGlows()) pool(l, x, y, rx, ry, c, 0.32)
+  return { shade, halo }
+}
+
+/** 夜間：整張地圖蓋一層月光藍紫，再把每個光源周圍照亮 */
 export function renderNight(ctx: Ctx, t: number, mapW: number, mapH: number) {
+  NIGHT ??= nightLayers(mapW, mapH)
   ctx.save()
   ctx.globalCompositeOperation = 'multiply'
-  ctx.fillStyle = '#5c5aa6'; ctx.fillRect(0, 0, mapW, mapH)
+  ctx.drawImage(NIGHT.shade, 0, 0)
   ctx.globalCompositeOperation = 'lighter'
-  const pool = (x: number, y: number, rx: number, ry: number, rgb: string, a: number) => {
-    const gr = ctx.createRadialGradient(x, y, 0, x, y, rx)
-    gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`)
-    ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx); ctx.translate(-x, -y); ctx.fillStyle = gr
-    ctx.beginPath(); ctx.arc(x, y, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore()
-  }
-  if (!GLOW) {
-    GLOW = []
-    for (const p of PROPS) if (p.kind === 'lamp') GLOW.push([p.x * T + 8, p.y * T + 6, 42, 24, '255,200,120'])
-    GLOW.push([byId('vending').x * T + 16, byId('vending').y * T + 6, 34, 26, '79,240,224'], [byId('sign').x * T + 24, byId('sign').y * T + 6, 40, 22, '255,79,163'])
-    for (const b of BUILDINGS) GLOW.push([b.door.x * T + 8, b.door.y * T, 40, 20, { kaiju: '255,140,70', mecha: '250,204,21', space: '79,240,224', gacha: '255,143,200' }[b.id]])
-    GLOW.push([byId('arcade').x * T + 40, byId('arcade').y * T + 20, 60, 40, '168,85,247'], [byId('busstop').x * T + 30, byId('busstop').y * T + 8, 40, 18, '79,240,224'])
-    for (const id of ['flood1', 'flood2']) GLOW.push([byId(id).x * T + 8, byId(id).y * T - 10, 54, 40, '255,246,208'])
-    GLOW.push([byId('icecart').x * T + 14, byId('icecart').y * T + 4, 34, 20, '255,214,107'], [byId('carousel').x * T + 32, byId('carousel').y * T + 24, 50, 34, '255,143,200'], [byId('mast').x * T + 8, byId('mast').y * T - 40, 14, 14, '255,71,102'])
-    for (const p of PROPS) if (p.kind === 'block') GLOW.push([p.x * T + 49, p.y * T - 4, 22, 26, ['255,79,163', '79,240,224', '255,210,63', '192,132,252'][p.v ?? 0]])
-  }
-  for (const [x, y, rx, ry, c] of GLOW) pool(x, y, rx, ry, c, 0.32)
-  FIRES.forEach((f, i) => pool(f.x, f.y - 6, 46 * f.s, 34 * f.s, '255,120,40', 0.3 + Math.sin(t / 90 + i) * 0.06))
+  ctx.drawImage(NIGHT.halo, 0, 0)
+  FIRES.forEach((f, i) => pool(ctx, f.x, f.y - 6, 46 * f.s, 34 * f.s, '255,120,40', 0.3 + Math.sin(t / 90 + i) * 0.06))
   // 怪獸：背鰭蓄力時發光、噴火時照亮整片屋頂與廢墟
   const ks = kaijuState(t)
-  if (ks.glow > 0) pool(KAIJU_POS.x + 28 * KS, KAIJU_POS.y + 15 * KS, 30 * KS, 23 * KS, '255,150,60', 0.28 * ks.glow)
-  if (ks.breath >= 0) { const b = Math.min(1, ks.breath * 4) * (ks.breath > 0.85 ? 1 - (ks.breath - 0.85) / 0.15 : 1); pool(KAIJU_POS.x - 50 * KS / 2, KAIJU_POS.y + 16 * KS, 60 * KS, 36 * KS, '255,140,50', 0.5 * b) }
+  if (ks.glow > 0) pool(ctx, KAIJU_POS.x + 28 * KS, KAIJU_POS.y + 15 * KS, 30 * KS, 23 * KS, '255,150,60', 0.28 * ks.glow)
+  if (ks.breath >= 0) { const b = Math.min(1, ks.breath * 4) * (ks.breath > 0.85 ? 1 - (ks.breath - 0.85) / 0.15 : 1); pool(ctx, KAIJU_POS.x - 50 * KS / 2, KAIJU_POS.y + 16 * KS, 60 * KS, 36 * KS, '255,140,50', 0.5 * b) }
   // 防空探照燈：兩道光柱在夜空來回掃
   for (const [id, ph] of [['sl1', 0], ['sl2', 2.1]] as const) {
     const b = byId(id), bx = b.x * T + 8, by = b.y * T + 3
@@ -658,7 +678,7 @@ export function renderNight(ctx: Ctx, t: number, mapW: number, mapH: number) {
     const gr = ctx.createLinearGradient(bx, by, ex, ey)
     gr.addColorStop(0, 'rgba(255,246,208,.34)'); gr.addColorStop(0.6, 'rgba(255,246,208,.1)'); gr.addColorStop(1, 'rgba(255,246,208,0)')
     ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(bx + nx * 3, by + ny * 3); ctx.lineTo(ex + nx * 30, ey + ny * 30); ctx.lineTo(ex - nx * 30, ey - ny * 30); ctx.lineTo(bx - nx * 3, by - ny * 3); ctx.fill()
-    pool(bx, by, 16, 12, '255,246,208', 0.5)
+    pool(ctx, bx, by, 16, 12, '255,246,208', 0.5)
   }
   ctx.restore()
 }
