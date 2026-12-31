@@ -1,12 +1,14 @@
 // 首頁地圖
 .town { background: var(--c-indigo-939); border-bottom: 3px solid var(--ink); }
 .town-frame { position: relative; overflow: hidden; overflow: clip; // clip：鍵盤或觸控把焦點移到畫面外的按鈕時，地圖也不會被瀏覽器捲歪
-  max-width: 1440px; margin: 0 auto; min-height: 320px; touch-action: manipulation; }
+  max-width: 1440px; margin: 0 auto; min-height: 320px; touch-action: pinch-zoom; // 地圖剛好塞滿畫面、不用捲動；手指在上面滑也不會拉到頁面
+  @media (pointer: coarse) and (max-height: 520px) { min-height: 0; } }
 .town-canvas { display: block; image-rendering: pixelated; cursor: pointer; outline: none; &:focus-visible { box-shadow: inset 0 0 0 3px var(--yellow); } }
 .town-overlay { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; visibility: hidden; &.on { visibility: visible; } }
 .town-bldg { position: absolute; pointer-events: auto; background: transparent; border: 0; padding: 0; cursor: pointer;
-  &:hover, &:focus-visible { outline: 3px dashed var(--c-yellow-500-a80); outline-offset: -3px; }
-  &:hover .town-sign, &:focus-visible .town-sign { transform: translate(-50%, -4px); background: var(--yellow); color: var(--ink); }
+  // 滑過的效果只給滑鼠：手指點過之後「滑過」會一直留著，看起來像被選取
+  &:focus-visible { outline: 3px dashed var(--c-yellow-500-a80); outline-offset: -3px; .town-sign { transform: translate(-50%, -4px); background: var(--yellow); color: var(--ink); } }
+  @media (hover: hover) { &:hover { outline: 3px dashed var(--c-yellow-500-a80); outline-offset: -3px; .town-sign { transform: translate(-50%, -4px); background: var(--yellow); color: var(--ink); } } }
 }
 .town-sign { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); display: grid; justify-items: center; padding: 4px 10px 3px; white-space: nowrap;
   background: var(--c-indigo-941-a86); color: var(--c-white); border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--c, var(--pink)), 3px 3px 0 var(--ink); transition: transform .1s steps(2);
@@ -32,17 +34,28 @@
 // 旁邊同時有門（或彩蛋）和車：兩顆按鈕；手機放不下前面那句話，就只留按鈕
 .town-prompt .btn { flex: none; white-space: nowrap; }
 @media (max-width: 767px) { .town-prompt.two { padding-left: 8px; span { display: none; } } }
-// 手機開車、騎車：左下角是方向鍵，提示移到右下角（避開皮可按鈕），只留「下車」按鈕
-@media (max-width: 767px) { .town-prompt.with-pad { left: auto; right: 12px; bottom: 84px; transform: none; padding: 0; background: none; border: 0; box-shadow: none; animation: none; .btn { min-height: 52px; min-width: 84px; font-size: 18px; } > span { display: none; } } }
+// 有方向鍵時像掌上遊戲機：左手方向鍵、右手按鈕（在皮可按鈕上面），說明變成按鈕上方的小標籤
+.town-prompt.with-pad { left: auto; right: max(16px, env(safe-area-inset-right)); bottom: 92px; transform: none; max-width: calc(100% - var(--pad) - 44px); flex-direction: column; align-items: flex-end; gap: 8px; padding: 0; background: none; border: 0; box-shadow: none; animation: none;
+  span, &.two span { display: block; max-width: 100%; padding: 3px 9px; background: var(--c-indigo-941-a90); border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--yellow); font-size: 14px; line-height: 1.5; }
+  .btn { min-height: 52px; min-width: 96px; font-size: 18px; }
+  @media (max-width: 360px) { max-width: calc(100% - var(--pad) - 36px); span, &.two span { font-size: 13px; padding-inline: 8px; } }
+  @media (max-height: 520px) { flex-direction: row; align-items: center; gap: 12px; &.two span { display: none; } .btn { min-height: 46px; } }   // 手機橫放很矮：說明放在按鈕左邊
+}
+// 對話框在畫面最下面：對話時先把皮可按鈕收起來，不疊在一起
+body:has(.town-talk) .pico-fab { visibility: hidden; }
 // 開車時整張地圖都用來控制方向：按住就開，不會捲動頁面、也不會點到建築
 .town-frame.driving { .town-canvas { touch-action: none; } .town-overlay { pointer-events: none; * { pointer-events: none; } } }
 .town-talk { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(620px, calc(100% - 24px)); cursor: pointer; }
-.dpad { position: absolute; left: 16px; bottom: 16px; width: 150px; height: 150px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); opacity: .85;
-  button { background: var(--c-amber-033-a90); color: var(--c-blue-696); border: 3px solid var(--c-blue-696); font-size: 18px; touch-action: none; user-select: none; -webkit-user-select: none; &:active { background: var(--c-amber-300); } }
-  .dpad-up { grid-area: 1 / 2; border-radius: 8px 8px 0 0; } .dpad-left { grid-area: 2 / 1; border-radius: 8px 0 0 8px; } .dpad-right { grid-area: 2 / 3; border-radius: 0 8px 8px 0; } .dpad-down { grid-area: 3 / 2; border-radius: 0 0 8px 8px; }
+.town { --pad: 156px; @media (max-width: 360px) { --pad: 136px; } @media (pointer: coarse) and (max-height: 520px) { --pad: 132px; } @media (pointer: coarse) and (max-height: 350px) { --pad: 118px; } }
+.dpad { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: 14px; width: var(--pad); height: var(--pad); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); opacity: .88; touch-action: none; cursor: pointer;
+  filter: drop-shadow(0 4px 0 var(--ink));
+  button, i { background: var(--c-amber-033-a90); color: var(--c-blue-696); border: 3px solid var(--c-blue-696); padding: 0; font-size: 18px; line-height: 1; }
+  button.on { background: var(--c-amber-300); color: var(--ink); }
+  i { grid-area: 2 / 2; border-width: 0; background: var(--c-amber-033-a90) radial-gradient(circle, var(--c-blue-696) 0 5px, transparent 5.5px); }
+  .dpad-up { grid-area: 1 / 2; border-bottom: 0; border-radius: 10px 10px 0 0; } .dpad-left { grid-area: 2 / 1; border-right: 0; border-radius: 10px 0 0 10px; } .dpad-right { grid-area: 2 / 3; border-left: 0; border-radius: 0 10px 10px 0; } .dpad-down { grid-area: 3 / 2; border-top: 0; border-radius: 0 0 10px 10px; }
 }
 .town-help { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: var(--c-indigo-953-a60); }
-.help-box { width: min(640px, 100%); max-height: 100%; overflow: auto;
+.help-box { width: min(640px, 100%); max-height: 100%; overflow: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom;
   h2 { font-weight: 400; font-size: 22px; margin-bottom: 12px; small { font-size: 14px; color: var(--c-indigo-529); margin-left: 6px; } }
   h3 { font-size: 16px; font-weight: 400; color: var(--c-blue-696); margin: 0 0 6px; }
   ul { margin: 0; padding-left: 1.1em; font-size: 15px; line-height: 1.9; }
@@ -57,8 +70,11 @@
 @media (max-height: 640px) and (max-width: 767px) { .town-help { padding: 8px; } .help-box { h2 { font-size: 18px; margin-bottom: 6px; } } .help-steps { gap: 6px; li { font-size: 14px; gap: 8px; } b { width: 26px; height: 26px; font-size: 10px; } } .help-box .help-tip { display: none; } .help-actions { flex-wrap: nowrap; .btn { padding-inline: 10px; font-size: 14px; } } }
 // 看操作說明的時候先收起皮可按鈕，不要蓋住「開始逛逛」
 body:has(.town-help) .pico-fab { visibility: hidden; }
+.help-steps + .check { margin-top: 12px; font-size: 15px; }
 .help-tip { margin: 14px 0 0; font-size: 14px; color: var(--c-indigo-614); }
 .help-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+// 手機橫放：步驟排成兩欄、按鈕移到標題旁邊，一眼看完
+@media (max-height: 520px) and (pointer: coarse) { .town-help { padding: 6px 12px; } .help-box { width: min(720px, 100%); h2 { font-size: 18px; margin-bottom: 6px; } .help-tip { display: none; } } .help-steps { grid-template-columns: 1fr 1fr; gap: 6px 16px; li { font-size: 14px; line-height: 1.4; gap: 8px; } b { width: 26px; height: 26px; font-size: 10px; } } .help-actions { position: absolute; top: 10px; right: 14px; margin: 0; .btn { min-height: 38px; font-size: 15px; padding-block: 0; } } .help-box { position: relative; padding: 14px 16px; h2 { line-height: 38px; } } .help-steps + .check { margin-top: 8px; } }
 [data-mode='day'] .town { background: var(--c-green-569); }
 
 // 首頁只有滿版遊戲：整頁不會多出捲軸

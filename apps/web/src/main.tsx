@@ -6,6 +6,9 @@ import './fonts/fusion-pixel.css'
 import './styles/palette.css'
 import './styles/main.scss'
 import App from './App'
+import { setupTouch } from './lib/touch'
+
+setupTouch()
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
 

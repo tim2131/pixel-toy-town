@@ -6,6 +6,7 @@ import { warmKaiju, warmKaijuWhenIdle } from '../lib/warm'
 import { carOnTile, drawActors, drawGuides, updateActors } from './actors'
 import { actionAt, BIKE_COLOR, BIKE_MS, drawBikes, drawBikeUnder, drawKeyHint, drawRide, dropBike, exitCar, giveUp, jackPose, myBox, obstacles, openWorld, parkBikeAtDoor, parkedBoxes, rideOnTile, saveWorld, slowZone, startJack, takeBike, updateRide, WALK_MS, type ActionKind } from './ride'
 import { prop } from './paint'
+import { Dpad } from './Dpad'
 import { takePendingDir } from '../components/Boot'
 import { DOOR_TAG_LIFT, doorBox, drawDoors, drawSignals, renderLights, renderNight, renderStatic } from './art'
 import { catGrid, picoGrid, playerGrid, spriteCanvas, type Dir } from '../pixel/sprites'
@@ -51,6 +52,7 @@ export function Town() {
   const [pad, setPad] = useState(() => prefs.get('dpad') !== '0')
   const visible = useRef(true)
   const steering = useRef(false)
+  const pointer = useRef('')
 
   const enter = useCallback((h: Hall) => {
     sfx('door')
@@ -120,9 +122,10 @@ export function Town() {
       // 首頁就是一個滿版的遊戲畫面：扣掉頁首（手機再扣掉底部導覽列），剛好塞滿整個視窗
       const tab = document.querySelector('.tabbar') as HTMLElement | null
       const tabH = tab && getComputedStyle(tab).display !== 'none' ? tab.offsetHeight : 0
+      const touch = window.matchMedia('(pointer: coarse)').matches   // 手機橫放很矮：地圖跟著變矮，方向鍵才不會被底部導覽列蓋住
       const scale = full < 768 ? 2.25 : full < 1100 ? 2.6 : 3
       const top = Math.max(hud, parent.getBoundingClientRect().top + window.scrollY)
-      const h = Math.min(H * T * scale, Math.max(320, window.innerHeight - top - tabH))
+      const h = Math.min(H * T * scale, Math.max(touch ? 180 : 320, window.innerHeight - top - tabH))
       setView({ scale, w: Math.min(full, W * T * scale), h: Math.floor(h) })
     })
     ro.observe(parent)
@@ -346,7 +349,11 @@ export function Town() {
   }
   const steerOff = () => { if (steering.current) { steering.current = false; st.current.held = '' } }
   const onPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    pointer.current = e.pointerType
     if (ride.mode === 'car' && !talk) { try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* 模擬的觸控沒有 pointerId */ } steering.current = true; steer(e); return }
+    if (e.pointerType === 'mouse') tapMap(e)   // 滑鼠一按就走；手指等放開才算點（onClick），長按、兩指縮放才不會讓人偶亂走
+  }
+  const tapMap = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
     const x = Math.floor(((e.clientX - rect.left) / view.scale + cam.current.x) / T)
     const y = Math.floor(((e.clientY - rect.top) / view.scale + cam.current.y) / T)
@@ -355,8 +362,8 @@ export function Town() {
     walkTo(x, y)
   }
 
-  // 手機平常是點地圖走路；開車、騎車的時候才出現方向鍵
-  const padOn = !talk && !help && ((device === 'tablet' && pad) || (device !== 'desktop' && (act === 'exit-car' || act === 'exit-bike')))
+  // 手機、平板一律有方向鍵（走路、騎車、開車都一樣）；不想要可以在操作說明關掉。只有對話和操作說明打開時先收起來
+  const padOn = !talk && !help && device !== 'desktop' && pad
   const main = atDoor ? { text: `${HALL_INFO[atDoor].name}・${HALL_INFO[atDoor].place}`, label: '▶ 進入', gold: true, go: () => enter(atDoor) }
     : near ? { text: near.kind === 'guide' ? '館員好像有話要說！' : '這裡好像有什麼……', label: near.kind === 'guide' ? '對話' : '調查', gold: false, go: () => investigate(near) } : null
   const nudge = (d: Dir | '') => { st.current.held = d; st.current.path = []; st.current.target = null }
@@ -365,7 +372,7 @@ export function Town() {
   return (
     <section className="town" aria-label="像素街道地圖">
       <div className={`town-frame${driving ? ' driving' : ''}`} ref={wrap} style={{ height: view.h || undefined, width: view.w || undefined }}>
-        <canvas ref={cv} className="town-canvas" tabIndex={0} aria-label="地圖：用方向鍵或 WASD 移動，Enter 進入建築，F 開車或騎腳踏車；也可以直接點建築" onPointerDown={onPointer} onPointerMove={(e) => { if (steering.current) steer(e) }} onPointerUp={steerOff} onPointerCancel={steerOff} />
+        <canvas ref={cv} className="town-canvas" tabIndex={0} aria-label="地圖：用方向鍵或 WASD 移動，Enter 進入建築，F 開車或騎腳踏車；也可以直接點建築" onPointerDown={onPointer} onClick={(e) => { if (pointer.current !== 'mouse' && ride.mode !== 'car') tapMap(e) }} onPointerMove={(e) => { if (steering.current) steer(e) }} onPointerUp={steerOff} onPointerCancel={steerOff} />
         {/* 建築按鈕：給滑鼠、鍵盤 Tab 與螢幕閱讀器使用，位置跟著鏡頭移動 */}
         <div className="town-overlay" style={{ width: W * T * view.scale, height: H * T * view.scale }}>
           {BUILDINGS.map((b) => (
@@ -405,16 +412,7 @@ export function Town() {
           </div>
         )}
 
-        {padOn && (
-          <div className="dpad" aria-label="方向鍵">
-            {(['up', 'left', 'right', 'down'] as Dir[]).map((d) => (
-              <button key={d} type="button" className={`dpad-${d}`} aria-label={{ up: '上', down: '下', left: '左', right: '右' }[d]}
-                onPointerDown={(e) => { e.preventDefault(); nudge(d) }} onPointerUp={() => nudge('')} onPointerLeave={() => nudge('')} onPointerCancel={() => nudge('')}>
-                {{ up: '▲', down: '▼', left: '◀', right: '▶' }[d]}
-              </button>
-            ))}
-          </div>
-        )}
+        {padOn && <Dpad onDir={nudge} />}
 
         {help && <HelpPanel device={device} pad={pad} setPad={(v) => { setPad(v); prefs.set('dpad', v ? '1' : '0') }} onClose={closeHelp} onPico={() => { closeHelp(); pico.open() }} />}
       </div>
@@ -428,11 +426,14 @@ export function Town() {
 
 /** 操作說明：依裝置顯示不同內容 */
 function HelpPanel({ device, pad, setPad, onClose, onPico }: { device: Device; pad: boolean; setPad: (v: boolean) => void; onClose: () => void; onPico: () => void }) {
+  const start = useRef<HTMLButtonElement>(null)
+  useEffect(() => { start.current?.focus({ preventScroll: true }) }, [])   // 橫放時說明要捲動：從第一行開始看，不要一打開就跳到按鈕
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); onClose() } }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
   }, [onClose])
+  const padBox = <label className="check"><input type="checkbox" checked={pad} onChange={(e) => setPad(e.target.checked)} /> 顯示方向鍵</label>
   return (
     <div className="town-help" role="dialog" aria-modal="true" aria-labelledby="help-title">
       <div className="gba-box help-box">
@@ -446,21 +447,22 @@ function HelpPanel({ device, pad, setPad, onClose, onPico }: { device: Device; p
         {device === 'tablet' && (
           <div className="help-cols">
             <div><h3>點一下</h3><ul><li>點建築：自動走過去並進入</li><li>點地面：走到那裡</li><li>到門口會出現「進入」按鈕</li><li>站在車子旁會出現「開車門」按鈕</li></ul></div>
-            <div><h3>方向鍵</h3><ul><li>左下角的方向鍵按住就能走</li><li><label className="check"><input type="checkbox" checked={pad} onChange={(e) => setPad(e.target.checked)} /> 顯示方向鍵</label></li></ul></div>
+            <div><h3>方向鍵</h3><ul><li>左下角的方向鍵按住就能走</li><li>{padBox}</li></ul></div>
           </div>
         )}
         {device === 'phone' && (
           <ol className="help-steps">
-            <li><b>1</b>點一下建築或地面，人偶會自己走過去</li>
+            <li><b>1</b>按住左下角方向鍵走路，也可以直接點建築或地面</li>
             <li><b>2</b>到門口按「進入」，就會傳送到主題館</li>
             <li><b>3</b>走到車子或腳踏車旁，按按鈕就能開走</li>
             <li><b>4</b>不想走？按右下角「皮可帶路」直接選要去哪</li>
           </ol>
         )}
+        {device === 'phone' && padBox}
         <p className="help-tip">不想玩也沒關係：按右上角「直接進館」，就能看四館入口與熱門商品。</p>
         <div className="help-actions">
           <button type="button" className="btn btn-ghost" onClick={onPico}>叫皮可帶路</button>
-          <button type="button" className="btn btn-gold" autoFocus onClick={onClose}>開始逛逛 ▶</button>
+          <button type="button" className="btn btn-gold" ref={start} onClick={onClose}>開始逛逛 ▶</button>
         </div>
       </div>
     </div>

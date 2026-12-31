@@ -67,6 +67,14 @@ body {
   font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased; overflow-x: hidden;
 }
+// 手機、平板：按鈕、連結、圖片、遊戲畫面按住時不反藍、不跳「複製／分享」選單，點下去也沒有瀏覽器的藍色方塊；連點不會放大
+// 文章、商品說明、訂單編號照樣可以選取複製（其餘的選單由 lib/touch.ts 擋掉）
+html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+a, button, label, summary, img, svg, canvas, video, [role='button'], .town, .hud, .tabbar, .pico-layer, .transition, .boot { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select { -webkit-user-select: auto; user-select: auto; }
+@media (hover: none) { a:active, summary:active { opacity: .72; } }
+// 首頁整頁就是遊戲：往下拉不會變成重新整理，也不會整頁彈來彈去
+html:has(.town), html:has(.town) body { overscroll-behavior: none; }
 img { max-width: 100%; display: block; }
 a { color: var(--cyan); text-decoration: none; }
 a:hover { text-decoration: underline; }

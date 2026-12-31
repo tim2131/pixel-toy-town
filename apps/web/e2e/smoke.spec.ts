@@ -29,6 +29,29 @@ test.describe('前台瀏覽', () => {
     await expect(prompt).toContainText('騎車', { timeout: 10_000 })
   })
 
+  test('手機：方向鍵一直都在，按著滑動會轉向，長按不會反藍也不會跳選單 @mobile', async ({ page, isMobile, errors }) => {
+    test.skip(!isMobile, '只測觸控')
+    await page.goto('/')
+    await page.getByRole('button', { name: /開始逛逛/ }).tap()
+    const pad = page.locator('.dpad')
+    await expect(pad).toBeVisible()
+    const box = (await pad.boundingBox())!, cx = box.x + box.width / 2, cy = box.y + box.height / 2, r = box.width / 3
+    const cdp = await page.context().newCDPSession(page)
+    const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] })
+    await finger('touchStart', cx - r, cy)
+    await expect(pad.locator('.dpad-left')).toHaveClass(/on/)
+    await finger('touchMove', cx + r, cy)   // 不放開，直接滑到另一邊
+    await expect(pad.locator('.dpad-right')).toHaveClass(/on/)
+    await page.waitForTimeout(800)          // 按久一點：長按
+    await finger('touchEnd')
+    await expect(pad.locator('.on')).toHaveCount(0)
+    expect(await page.evaluate(() => String(getSelection()))).toBe('')
+    // 遊戲畫面、按鈕都不能被選取；整頁不用捲動，往下拉也不會變成重新整理
+    for (const s of ['.town-canvas', '.town-here', '.town-quick-btn', '.pico-fab', '.tabbar a']) await expect(page.locator(s).first()).toHaveCSS('user-select', 'none')
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+    expect(errors).toEqual([])
+  })
+
   test('直接進館：獨立一頁，有頁首頁尾、沒有遊戲畫面，點卡片進館 @mobile', async ({ page, errors }) => {
     await page.goto('/')
     await page.getByRole('button', { name: /開始逛逛/ }).click()
