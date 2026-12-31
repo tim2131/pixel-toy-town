@@ -7,6 +7,7 @@ import { carOnTile, drawActors, drawGuides, updateActors } from './actors'
 import { actionAt, BIKE_COLOR, BIKE_MS, drawBikes, drawBikeUnder, drawKeyHint, drawRide, dropBike, exitCar, giveUp, jackPose, myBox, obstacles, openWorld, parkBikeAtDoor, parkedBoxes, rideOnTile, saveWorld, slowZone, startJack, takeBike, updateRide, WALK_MS, type ActionKind } from './ride'
 import { prop } from './paint'
 import { Dpad } from './Dpad'
+import { useLockedPage } from '../lib/touch'
 import { takePendingDir } from '../components/Boot'
 import { DOOR_TAG_LIFT, doorBox, drawDoors, drawSignals, renderLights, renderNight, renderStatic } from './art'
 import { catGrid, picoGrid, playerGrid, spriteCanvas, type Dir } from '../pixel/sprites'
@@ -53,6 +54,7 @@ export function Town() {
   const visible = useRef(true)
   const steering = useRef(false)
   const pointer = useRef('')
+  useLockedPage()
 
   const enter = useCallback((h: Hall) => {
     sfx('door')

@@ -75,6 +75,8 @@ input, textarea, select { -webkit-user-select: auto; user-select: auto; }
 @media (hover: none) { a:active, summary:active { opacity: .72; } }
 // 首頁整頁就是遊戲：往下拉不會變成重新整理，也不會整頁彈來彈去
 html:has(.town), html:has(.town) body { overscroll-behavior: none; }
+// 在手機、平板上玩的時候整頁釘住（lib/touch.ts 加上這個 class，離開首頁就拿掉）
+html.playing { height: 100%; overflow: hidden; body { position: fixed; inset: 0; width: 100%; overflow: hidden; } .hud, .tabbar, .town-frame, .pico-fab { touch-action: none; } }
 img { max-width: 100%; display: block; }
 a { color: var(--cyan); text-decoration: none; }
 a:hover { text-decoration: underline; }

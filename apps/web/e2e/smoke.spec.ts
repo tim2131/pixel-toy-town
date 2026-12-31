@@ -46,6 +46,14 @@ test.describe('前台瀏覽', () => {
     await finger('touchEnd')
     await expect(pad.locator('.on')).toHaveCount(0)
     expect(await page.evaluate(() => String(getSelection()))).toBe('')
+    // 手指在地圖、頁首上亂滑，或兩根手指一起按：整頁都不能被拖動、縮放
+    const view = () => page.evaluate(() => [scrollX, scrollY, document.querySelector('.town-frame')!.getBoundingClientRect().top, visualViewport!.scale, visualViewport!.offsetTop].join())
+    const was = await view()
+    for (const [x, y] of [[200, 300], [150, 25]]) { await finger('touchStart', x, y); for (let i = 1; i < 9; i++) await finger('touchMove', x + i * 4, y + i * 14); await finger('touchEnd') }
+    const two = (type: 'touchStart' | 'touchMove', d: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x: 180 - d, y: 300, id: 1 }, { x: 220 + d, y: 300, id: 2 }] })
+    await two('touchStart', 0); for (let i = 1; i < 9; i++) await two('touchMove', i * 10); await finger('touchEnd')
+    await page.waitForTimeout(200)
+    expect(await view()).toBe(was)
     // 遊戲畫面、按鈕都不能被選取；整頁不用捲動，往下拉也不會變成重新整理
     for (const s of ['.town-canvas', '.town-here', '.town-quick-btn', '.pico-fab', '.tabbar a']) await expect(page.locator(s).first()).toHaveCSS('user-select', 'none')
     expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
