@@ -1,4 +1,4 @@
-// 訪客沙盒：每位訪客第一次進站時建立一份完整的示範資料（商品、一番賞、會員、訂單…），閒置超過期限自動清除
+// 訪客沙盒：每位訪客第一次進站時建立一份完整的示範資料（商品、一番賞、會員、訂單…），超過期限自動清除
 import { createHash, randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, shippingFee, type ShipMethod } from '@ptt/shared'
@@ -221,11 +221,12 @@ export async function createSandbox(ip: string): Promise<Sandbox> {
 }
 
 export async function findSandbox(id: string): Promise<Sandbox | null> {
-  const [r] = await q(pool, 'SELECT id, last_seen_at, permanent FROM sandboxes WHERE id = ?', [id])
+  const [r] = await q(pool, 'SELECT id, created_at, last_seen_at, permanent FROM sandboxes WHERE id = ?', [id])
   if (!r) return null
   const last = parseDt(r.last_seen_at)
   const permanent = !!Number(r.permanent)
-  if (!permanent && Date.now() - last.getTime() > config.SANDBOX_TTL_HOURS * 3600e3) return null
+  // 從建立那天算起：常來的訪客也會換到新的一份，示範的訂單、公告才不會越放越舊
+  if (!permanent && Date.now() - parseDt(r.created_at).getTime() > config.SANDBOX_TTL_HOURS * 3600e3) return null
   return { id: r.id as string, lastSeenAt: last, permanent }
 }
 
@@ -278,12 +279,13 @@ export async function resetSandbox(id: string) {
   await tx(async (conn) => {
     for (const t of ['notifications', 'messages', 'restock_alerts', 'reviews', 'news', 'stamps', 'kuji_draws', 'kuji_prizes', 'kuji_boxes', 'order_items', 'orders', 'cart_items', 'favorites', 'coupons', 'product_options', 'products', 'product_types', 'images', 'admin_logs', 'users']) await exec(conn, `DELETE FROM ${t} WHERE sandbox_id = ?`, [id])
     await seedSandbox(conn, id)
+    await exec(conn, 'UPDATE sandboxes SET created_at = ? WHERE id = ?', [new Date(), id])
   })
 }
 
 export async function purgeExpired() {
   const before = new Date(Date.now() - config.SANDBOX_TTL_HOURS * 3600e3)
-  const res = await exec(pool, 'DELETE FROM sandboxes WHERE permanent = 0 AND last_seen_at < ?', [before])
+  const res = await exec(pool, 'DELETE FROM sandboxes WHERE permanent = 0 AND created_at < ?', [before])
   if (res.affectedRows) logger.info({ count: res.affectedRows }, '已清除過期沙盒')
   return res.affectedRows
 }
