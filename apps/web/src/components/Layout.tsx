@@ -11,6 +11,7 @@ import { usePico } from './Pico'
 import { picoUrl } from '../pixel/sprites'
 import { Px } from '../pixel/icons'
 import { warmOnKaijuLinks } from '../lib/warm'
+import { makeRoom } from '../lib/makeRoom'
 
 /** 目前所在的主題館（決定整站配色）；主題館頁、商品頁、一番賞頁會設定 */
 const ThemeCtx = createContext<(h: Hall | null) => void>(() => {})
@@ -58,6 +59,7 @@ export function Layout() {
   const sound = useSoundPref()
   const mode = useMode()
   const pico = usePico()
+  useEffect(() => makeRoom('.pico-fab'), []) // 皮可按鈕不壓到內容
   const loc = useLocation()
   const [hall, setHall] = useState<Hall | null>(null)
   const [menu, setMenu] = useState(false)
