@@ -102,7 +102,7 @@ function OrderDrawer({ no, onClose, onChanged }: { no: string; onClose: () => vo
           </div>
           <ol className="a-steps">{steps.map(([l, at]) => <li key={l} className={at ? (l === '取消' ? 'x' : 'on') : ''}><b>{l}</b><small>{at ? dt(at) : '—'}</small></li>)}</ol>
           {o.items.length > 0 && (
-            <ul className="a-lines">{o.items.map((i, k) => <li key={k}>{i.art && <ProductArt art={i.art} alt="" size="sm" />}<span><Link to={`/admin/products/${i.productId}`}>{i.name}</Link>{i.option && <small>選項：{i.option}</small>}</span><span className="num">{money(i.price)} × {i.qty}</span><b className="num">{money(i.price * i.qty)}</b></li>)}</ul>
+            <ul className="a-lines">{o.items.map((i, k) => <li key={k}>{i.art && <ProductArt art={i.art} alt="" size="sm" />}<span>{i.productId ? <Link to={`/admin/products/${i.productId}`}>{i.name}</Link> : i.name}{i.option && <small>選項：{i.option}</small>}</span><span className="num">{money(i.price)} × {i.qty}</span><b className="num">{money(i.price * i.qty)}</b></li>)}</ul>
           )}
           {o.prizes.length > 0 && (
             <ul className="a-lines">{o.prizes.map((p, k) => <li key={k}>{p.art && <ProductArt art={p.art} alt="" size="sm" />}<span><b>{tierLabel(p.tier)}</b>　{p.name}</span>{p.ticketNo && <small className="num">第 {p.ticketNo} 籤</small>}</li>)}</ul>
