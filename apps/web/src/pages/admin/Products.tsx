@@ -55,7 +55,7 @@ export default function Products() {
                     <label className="a-switch"><input type="checkbox" checked={p.status === 'active'} onChange={() => void flag(p, { status: p.status === 'active' ? 'hidden' : 'active' }, p.status === 'active' ? '已下架' : '已上架')} /><span>{p.status === 'active' ? '上架' : '下架'}</span></label>
                     <label className="a-switch"><input type="checkbox" checked={p.featured} onChange={() => void flag(p, { featured: !p.featured }, p.featured ? '已取消主打' : '已設為主打')} /><span>主打</span></label>
                   </td>
-                  <td className="a-acts"><Link className="btn btn-ghost btn-sm" to={`/admin/products/${p.id}`}>編輯</Link><Link className="btn btn-plain btn-sm" to={`/p/${p.id}`} target="_blank">前台 ↗</Link></td>
+                  <td className="a-acts"><Link className="btn btn-ghost btn-sm" to={`/admin/products/${p.id}`}>編輯</Link>{p.status === 'active' && <Link className="btn btn-plain btn-sm" to={`/p/${p.id}`} target="_blank">前台 ↗</Link>}</td>
                 </tr>
               ))}
             </tbody>

@@ -141,7 +141,7 @@ export default function ProductForm() {
     <>
       <AHead title={isNew ? '上架商品' : `編輯：${f.name}`}>
         <Link className="btn btn-ghost" to="/admin/products">← 商品列表</Link>
-        {!isNew && <Link className="btn btn-plain" to={`/p/${id}`} target="_blank">看前台 ↗</Link>}
+        {!isNew && f.status === 'active' && <Link className="btn btn-plain" to={`/p/${id}`} target="_blank">看前台 ↗</Link>}
       </AHead>
       <div className="pf-grid">
         <div className="pf-main">
