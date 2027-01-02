@@ -62,7 +62,9 @@ function ProductView({ p, related, reload }: { p: ProductDetail; related: Card[]
   const st = stockLabel({ stock, badge: p.badge })
   const tdef = p.typeInfo
   const tname = typeName(tdef ? [tdef] : undefined, p.type)
-  const specs = (tdef?.fields ?? []).filter((f) => p.specs[f.key] !== undefined && p.specs[f.key] !== '')
+  // 尺寸、材質、年齡另外有固定欄位，分類欄位又填一次時只列一次
+  const fixed = [p.size && '尺寸', p.material && '材質', p.age && '建議年齡']
+  const specs = (tdef?.fields ?? []).filter((f) => p.specs[f.key] !== undefined && p.specs[f.key] !== '' && !fixed.includes(f.label))
   const img = p.image ?? artUrl(p.art, 2)
 
   useEffect(() => { if (loc.hash === '#buy') buyRef.current?.scrollIntoView({ block: 'center' }) }, [loc.hash])
