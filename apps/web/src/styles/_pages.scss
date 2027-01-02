@@ -473,6 +473,12 @@
   .my-nav { display: flex; overflow-x: auto; gap: 4px; margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) 4px; scrollbar-width: none;
     a, button { flex: none; border-left: 0; border-bottom: 3px solid transparent; padding: 8px 12px; white-space: nowrap; &.active { border-bottom-color: var(--accent); } }
   }
+  // 手機：十個項目排成兩列五欄，登出也看得到，不用左右滑
+  @media (max-width: 760px) {
+    .my-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin-inline: 0; padding: 0; overflow: visible;
+      a, button { justify-content: center; gap: 4px; min-height: 44px; padding: 8px 0; font-size: 14px; }
+    }
+  }
   .my-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stamp-book { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .od-grid { grid-template-columns: minmax(0, 1fr); }
