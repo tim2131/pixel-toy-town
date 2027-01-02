@@ -45,6 +45,12 @@
     &.on { color: var(--text); border-bottom-color: var(--accent); } &:hover { color: var(--text); } } }
 .a-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center;
   form { flex: 1 1 240px; } .input { min-width: 0; } select.input { flex: 0 1 180px; } }
+// 手機：頁籤排成三欄、下拉選單兩個一排，全部看得到，不用左右滑
+@media (max-width: 640px) {
+  .a-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; overflow: visible;
+    button { min-height: 44px; padding: 8px 0; margin-bottom: 0; white-space: nowrap; small { margin-left: 4px; } } }
+  .a-filters { form { flex: 1 1 100%; } select.input { flex: 1 1 calc(50% - 4px); } }
+}
 
 // 表格
 .a-table-wrap { position: relative; overflow-x: auto; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; }
