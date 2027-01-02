@@ -272,7 +272,7 @@ export default function ProductForm() {
         <aside className="pf-side">
           <div className="a-card">
             <h2>前台預覽</h2>
-            <div className={`pf-preview theme-${f.hall}`}><ProductCard p={preview} /></div>
+            <div className={`pf-preview theme-${f.hall}`} inert><ProductCard p={preview} /></div>
           </div>
           <div className="a-card pf-publish">
             <h2>發布設定</h2>
